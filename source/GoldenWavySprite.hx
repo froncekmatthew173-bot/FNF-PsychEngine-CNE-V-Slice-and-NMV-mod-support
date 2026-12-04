@@ -22,12 +22,6 @@ class GoldenWavySprite extends FlxSprite {
 	public var waveShader:GoldenWavyShader;
 
 	public function new(x:Float = 0, y:Float = 0) {
-		if (y == null) {
-			y = 0;
-		}
-		if (x == null) {
-			x = 0;
-		}
 		this.tileWorld = false;
 		super(x, y);
 		this.waveShader = new GoldenWavyShader();
