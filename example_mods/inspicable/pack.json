@@ -1,1 +1,7 @@
-
+{
+	"name": "Inspicable (Gapple Port)",
+	"description": "Inspicable ported from Gapple-Web to Psych Engine. Original mod by Sky! and the Golden Apple team.",
+	"restart": false,
+	"runsGlobally": false,
+	"color": [0, 88, 2]
+}

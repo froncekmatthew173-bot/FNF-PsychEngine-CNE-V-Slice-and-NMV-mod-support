@@ -1,0 +1,18 @@
+{
+	"songs": [
+		["Inspicable", "inspicable", [0, 88, 2]]
+	],
+	"weekCharacters": [
+		"inspicable",
+		"bf-golden",
+		"gf-inspicable"
+	],
+	"weekBackground": "inspicable",
+	"storyName": "Inspicable",
+	"weekName": "Inspicable",
+	"weekBefore": "tutorial",
+	"startUnlocked": true,
+	"hideStoryMode": false,
+	"hideFreeplay": false,
+	"difficulties": ""
+}
