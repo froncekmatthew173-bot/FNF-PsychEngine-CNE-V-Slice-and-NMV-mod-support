@@ -197,6 +197,23 @@ class Character extends FlxSprite
 		var renderType:String = Reflect.field(data, 'renderType') != null ? Std.string(data.renderType) : 'sparrow';
 		var image:String = Std.string(Reflect.field(data, 'assetPath'));
 		if(image.startsWith('images/')) image = image.substr('images/'.length);
+		var healthbarColors:Array<Int> = [161, 161, 161];
+		var healthColor:Dynamic = Reflect.field(data, 'healthColor');
+		if(Std.isOfType(healthColor, Array))
+		{
+			var values:Array<Dynamic> = cast healthColor;
+			if(values.length >= 3)
+				healthbarColors = [
+					Std.int(numberValue(values[0], 161)),
+					Std.int(numberValue(values[1], 161)),
+					Std.int(numberValue(values[2], 161))
+				];
+		}
+		else if(Std.isOfType(healthColor, String))
+		{
+			var color:FlxColor = CoolUtil.colorFromString(Std.string(healthColor));
+			healthbarColors = [color.red, color.green, color.blue];
+		}
 		return {
 			image: image,
 			renderType: renderType,
@@ -208,7 +225,7 @@ class Character extends FlxSprite
 			camera_position: cameraOffsets != null ? cameraOffsets : [0, 0],
 			flip_x: flipX != isPlayer,
 			no_antialiasing: Reflect.field(data, 'isPixel') == true,
-			healthbar_colors: [161, 161, 161],
+			healthbar_colors: healthbarColors,
 			vocals_file: '',
 			danceEvery: numberValue(Reflect.field(data, 'danceEvery'), 2),
 			startingAnimation: Reflect.field(data, 'startingAnimation')

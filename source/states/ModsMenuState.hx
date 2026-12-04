@@ -693,7 +693,7 @@ class ModsMenuState extends MusicBeatState
 		modName.setScale(newScale, Math.min(newScale * 1.35, 0.8));
 		modName.y = modNameInitialY - (modName.height / 2);
 		modRestartText.visible = curMod.mustRestart;
-		modDesc.text = curMod.desc;
+		modDesc.text = 'Type: ${curMod.modType}\n\n${curMod.desc}';
 
 		for (button in buttons) if(button.focusChangeCallback != null) button.focusChangeCallback(button.onFocus);
 		settingsButton.enabled = (curMod.settings != null && curMod.settings.length > 0);
@@ -803,6 +803,7 @@ class ModItem extends FlxSpriteGroup
 	// options
 	public var name:String = 'Unknown Mod';
 	public var desc:String = 'No description provided.';
+	public var modType:String = 'Psych Engine';
 	public var iconFps:Int = 10;
 	public var bgColor:FlxColor = 0xFF665AFF;
 	public var pack:Dynamic = null;
@@ -816,8 +817,9 @@ class ModItem extends FlxSpriteGroup
 
 		this.folder = folder;
 		pack = Mods.getPack(folder);
+		modType = Paths.modType(folder);
 
-		var path:String = Paths.mods('$folder/data/settings.json');
+		var path:String = Paths.modPathFor(folder, 'data/settings.json');
 		if(FileSystem.exists(path))
 		{
 			try
@@ -852,11 +854,17 @@ class ModItem extends FlxSpriteGroup
 		add(text);
 
 		var isPixel = false;
-		var file:String = Paths.mods('$folder/pack.png');
+		var file:String = Paths.modPathFor(folder, 'pack.png');
 		if (!FileSystem.exists(file))
 		{
-			file = Paths.mods('$folder/pack-pixel.png');
+			file = Paths.modPathFor(folder, 'pack-pixel.png');
 			isPixel = true;
+		}
+		if(!FileSystem.exists(file) && pack != null && Reflect.field(pack, 'iconFile') != null)
+		{
+			var iconFile:String = Std.string(Reflect.field(pack, 'iconFile'));
+			file = Paths.modPathFor(folder, 'images/$iconFile.png');
+			isPixel = false;
 		}
 		
 		var bmp:BitmapData = null;

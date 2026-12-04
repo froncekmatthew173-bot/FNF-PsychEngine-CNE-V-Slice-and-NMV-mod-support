@@ -3,6 +3,10 @@ package backend;
 import flixel.FlxState;
 import backend.PsychCamera;
 
+#if (MODS_ALLOWED && HSCRIPT_ALLOWED)
+import states.ScriptedState;
+#end
+
 class MusicBeatState extends FlxState
 {
 	private var curSection:Int = 0;
@@ -133,6 +137,7 @@ class MusicBeatState extends FlxState
 
 	public static function switchState(nextState:FlxState = null) {
 		if(nextState == null) nextState = FlxG.state;
+		nextState = resolveStateRedirect(nextState);
 		if(nextState == FlxG.state)
 		{
 			resetState();
@@ -142,6 +147,38 @@ class MusicBeatState extends FlxState
 		if(FlxTransitionableState.skipNextTransIn) FlxG.switchState(nextState);
 		else startTransition(nextState);
 		FlxTransitionableState.skipNextTransIn = false;
+	}
+
+	public static function resolveStateRedirect(nextState:FlxState):FlxState
+	{
+		#if (MODS_ALLOWED && HSCRIPT_ALLOWED)
+		if(nextState != null && !Std.isOfType(nextState, ScriptedState))
+		{
+			var stateClass:Class<Dynamic> = Type.getClass(nextState);
+			if(stateClass != null)
+			{
+				var className:String = Type.getClassName(stateClass);
+				var modPack:Dynamic = Mods.getPack();
+				var redirects:Dynamic = modPack != null ? Reflect.field(modPack, 'stateRedirects') : null;
+				var redirect:Dynamic = redirects != null && className != null ? Reflect.field(redirects, className) : null;
+				if(redirect == null && className != null)
+				{
+					var nameParts:Array<String> = className.split('.');
+					if(redirects != null) redirect = Reflect.field(redirects, nameParts[nameParts.length - 1]);
+				}
+
+				if(Std.isOfType(redirect, String))
+				{
+					var scriptedState:ScriptedState = ScriptedState.createIfAvailable(Std.string(redirect));
+					if(scriptedState != null)
+						nextState = scriptedState;
+					else
+						FlxG.log.warn('State redirect "$redirect" for "$className" has no matching script.');
+				}
+			}
+		}
+		#end
+		return nextState;
 	}
 
 	public static function resetState() {

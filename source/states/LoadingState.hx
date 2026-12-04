@@ -55,7 +55,10 @@ class LoadingState extends MusicBeatState
 	}
 
 	inline static public function loadAndSwitchState(target:FlxState, stopMusic = false, intrusive:Bool = true)
+	{
+		target = MusicBeatState.resolveStateRedirect(target);
 		MusicBeatState.switchState(getNextState(target, stopMusic, intrusive));
+	}
 	
 	var target:FlxState = null;
 	var stopMusic:Bool = false;

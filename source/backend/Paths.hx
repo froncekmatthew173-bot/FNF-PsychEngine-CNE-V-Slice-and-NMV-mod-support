@@ -451,6 +451,90 @@ class Paths
 	inline static public function mods(key:String = '')
 		return 'mods/' + key;
 
+	static public function modRootCandidates(mod:String):Array<String>
+	{
+		var roots:Array<String> = [mods(mod + '/'), 'content/' + mod + '/'];
+		return roots.filter((root:String) -> FileSystem.exists(root) && FileSystem.isDirectory(root));
+	}
+
+	static public function modPathFor(mod:String, key:String):String
+	{
+		var candidates:Array<String> = modPathCandidates(mod, key);
+		for(path in candidates)
+			if(FileSystem.exists(path)) return path;
+		return candidates.length > 0 ? candidates[0] : mods(mod + '/' + key);
+	}
+
+	static public function modDirectoryFromPath(path:String):String
+	{
+		path = path.replace('\\', '/');
+		for(root in ['mods/', 'content/'])
+		{
+			if(!path.startsWith(root)) continue;
+			var directory:String = path.substr(root.length);
+			while(directory.endsWith('/')) directory = directory.substr(0, directory.length - 1);
+			return directory;
+		}
+		return '';
+	}
+
+	static public function modNameFromPath(path:String):String
+	{
+		var directory:String = modDirectoryFromPath(path);
+		var parts:Array<String> = directory.split('/');
+		return parts.length > 0 ? parts[0] : '';
+	}
+
+	static public function modType(mod:String):String
+	{
+		var types:Array<String> = [];
+		if(FileSystem.exists('content/$mod') && FileSystem.isDirectory('content/$mod'))
+			types.push('NightmareVision');
+
+		for(root in modPathCandidates(mod, 'assets/songs'))
+		{
+			if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;
+			for(song in FileSystem.readDirectory(root))
+			{
+				var songPath:String = root + '/' + song;
+				if(FileSystem.isDirectory(songPath) && FileSystem.exists(songPath + '/meta.json') &&
+					FileSystem.isDirectory(songPath + '/charts'))
+				{
+					types.push('Codename Engine');
+					break;
+				}
+			}
+			if(types.contains('Codename Engine')) break;
+		}
+
+		for(relativePath in ['data/songs', 'assets/data/songs'])
+		{
+			var foundVSlice:Bool = false;
+			for(root in modPathCandidates(mod, relativePath))
+			{
+				if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;
+				for(song in FileSystem.readDirectory(root))
+				{
+					var songPath:String = root + '/' + song;
+					if(FileSystem.isDirectory(songPath) && FileSystem.exists(songPath + '/$song-metadata.json'))
+					{
+						foundVSlice = true;
+						break;
+					}
+				}
+				if(foundVSlice) break;
+			}
+			if(foundVSlice)
+			{
+				types.push('V-Slice');
+				break;
+			}
+		}
+
+		if(types.length == 0) types.push('Psych Engine');
+		return types.join(' + ');
+	}
+
 	inline static public function modsJson(key:String)
 		return modFolders('data/' + key + '.json');
 
@@ -569,21 +653,31 @@ class Paths
 			var path:String = mods(mod + '/' + codenamePath);
 			if(!paths.contains(path)) paths.push(path);
 		}
+
+		var modPrefix:String = mods(mod + '/');
+		for(path in paths.copy())
+		{
+			if(!path.startsWith(modPrefix)) continue;
+			var contentPath:String = 'content/' + path.substr(modPrefix.length);
+			if(!paths.contains(contentPath)) paths.push(contentPath);
+		}
 		return paths;
 	}
 
 	static function codenameSongAssetPath(mod:String, relative:String):String
 	{
-		var root:String = mods(mod + '/assets/songs');
-		if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) return null;
-
 		var pieces:Array<String> = relative.split('/');
 		if(pieces.length < 1) return null;
-		for(folder in FileSystem.readDirectory(root))
+		for(root in modPathCandidates(mod, 'assets/songs'))
 		{
-			if(formatToSongPath(folder) != formatToSongPath(pieces[0])) continue;
-			pieces[0] = folder;
-			return mods(mod + '/assets/songs/' + pieces.join('/'));
+			if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;
+			for(folder in FileSystem.readDirectory(root))
+			{
+				if(formatToSongPath(folder) != formatToSongPath(pieces[0])) continue;
+				var matchedPieces:Array<String> = pieces.copy();
+				matchedPieces[0] = folder;
+				return root + '/' + matchedPieces.join('/');
+			}
 		}
 		return null;
 	}

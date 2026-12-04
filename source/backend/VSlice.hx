@@ -2,6 +2,7 @@ package backend;
 
 import backend.Song;
 import backend.Difficulty;
+import states.MainMenuState;
 
 import flixel.math.FlxMath;
 import flixel.util.FlxSort;

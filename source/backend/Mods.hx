@@ -42,7 +42,8 @@ class Mods
 		for(mod in parseList().enabled)
 		{
 			var pack:Dynamic = getPack(mod);
-			if(pack != null && pack.runsGlobally) globalMods.push(mod);
+			if(pack != null && (Reflect.field(pack, 'runsGlobally') == true || Reflect.field(pack, 'global') == true))
+				globalMods.push(mod);
 		}
 		return globalMods;
 	}
@@ -51,8 +52,9 @@ class Mods
 	{
 		var list:Array<String> = [];
 		#if MODS_ALLOWED
-		var modsFolder:String = Paths.mods();
-		if(FileSystem.exists(modsFolder)) {
+		for(modsFolder in [Paths.mods(), 'content/'])
+		{
+			if(!FileSystem.exists(modsFolder) || !FileSystem.isDirectory(modsFolder)) continue;
 			for (folder in FileSystem.readDirectory(modsFolder))
 			{
 				var path = haxe.io.Path.join([modsFolder, folder]);
@@ -119,6 +121,8 @@ class Mods
 			// Then "PsychEngine/mods/" main folder
 			var folder:String = Paths.mods(fileToFind);
 			if(FileSystem.exists(folder) && !foldersToCheck.contains(folder)) foldersToCheck.push(Paths.mods(fileToFind));
+			folder = 'content/' + fileToFind;
+			if(FileSystem.exists(folder) && !foldersToCheck.contains(folder)) foldersToCheck.push(folder);
 
 			// And lastly, the loaded mod's folder
 			if(Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0)
@@ -136,7 +140,9 @@ class Mods
 		#if MODS_ALLOWED
 		if(folder == null) folder = Mods.currentModDirectory;
 
-		var path = Paths.mods(folder + '/pack.json');
+		var path:String = Paths.modPathFor(folder, 'pack.json');
+		if(!FileSystem.exists(path))
+			path = Paths.modPathFor(folder, 'meta.json');
 		if(FileSystem.exists(path)) {
 			try {
 				#if sys
@@ -190,7 +196,7 @@ class Mods
 			{
 				var dat:Array<String> = mod.split("|");
 				var folder:String = dat[0];
-				if(folder.trim().length > 0 && FileSystem.exists(Paths.mods(folder)) && FileSystem.isDirectory(Paths.mods(folder)) && !added.contains(folder))
+				if(folder.trim().length > 0 && Paths.modRootCandidates(folder).length > 0 && !added.contains(folder))
 				{
 					added.push(folder);
 					list.push([folder, (dat[1] == "1")]);
@@ -203,7 +209,7 @@ class Mods
 		// Scan for folders that aren't on modsList.txt yet
 		for (folder in getModDirectories())
 		{
-			if(folder.trim().length > 0 && FileSystem.exists(Paths.mods(folder)) && FileSystem.isDirectory(Paths.mods(folder)) &&
+			if(folder.trim().length > 0 && Paths.modRootCandidates(folder).length > 0 &&
 			!ignoreModFolders.contains(folder.toLowerCase()) && !added.contains(folder))
 			{
 				added.push(folder);

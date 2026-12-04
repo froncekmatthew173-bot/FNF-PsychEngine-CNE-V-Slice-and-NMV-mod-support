@@ -70,10 +70,10 @@ class FunkinLua {
 		var game:PlayState = PlayState.instance;
 		if(game != null) game.luaArray.push(this);
 
-		var myFolder:Array<String> = this.scriptName.split('/');
 		#if MODS_ALLOWED
-		if(myFolder[0] + '/' == Paths.mods() && (Mods.currentModDirectory == myFolder[1] || Mods.getGlobalMods().contains(myFolder[1]))) //is inside mods folder
-			this.modFolder = myFolder[1];
+		var modName:String = Paths.modNameFromPath(this.scriptName);
+		if(modName.length > 0 && (Mods.currentModDirectory == modName || Mods.getGlobalMods().contains(modName)))
+			this.modFolder = modName;
 		#end
 
 		// Lua shit

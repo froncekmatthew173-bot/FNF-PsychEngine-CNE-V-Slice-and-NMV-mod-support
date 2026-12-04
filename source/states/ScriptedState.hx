@@ -2,6 +2,7 @@ package states;
 
 import backend.MusicBeatState;
 import backend.Paths;
+import flixel.FlxBasic;
 import flixel.FlxState;
 
 #if HSCRIPT_ALLOWED
@@ -38,27 +39,30 @@ class ScriptedState extends MusicBeatState
 		#end
 	}
 
-	public static function switchTo(name:String):Bool
+	public static function switchToScriptedState(name:String):Bool
 	{
-		if(!isValidName(name))
-		{
-			FlxG.log.error('Invalid scripted state name "$name".');
-			return false;
-		}
-
-		var scriptPath:String = resolve(name);
-		if(scriptPath == null)
-		{
-			FlxG.log.error('Could not find a script for state "$name".');
-			return false;
-		}
-
 		#if HSCRIPT_ALLOWED
-		MusicBeatState.switchState(new ScriptedState(name));
+		var scriptedState:ScriptedState = createIfAvailable(name);
+		if(scriptedState == null)
+		{
+			FlxG.log.error('Could not find a valid script for state "$name".');
+			return false;
+		}
+		MusicBeatState.switchState(scriptedState);
 		return true;
 		#else
 		FlxG.log.error('Scripted states require HSCRIPT_ALLOWED.');
 		return false;
+		#end
+	}
+
+	public static function createIfAvailable(name:String):Null<ScriptedState>
+	{
+		#if HSCRIPT_ALLOWED
+		if(!isValidName(name) || resolve(name) == null) return null;
+		return new ScriptedState(name);
+		#else
+		return null;
 		#end
 	}
 
@@ -102,12 +106,13 @@ class ScriptedState extends MusicBeatState
 		script.set('add', function(object:FlxBasic) return add(object));
 		script.set('insert', function(position:Int, object:FlxBasic) return insert(position, object));
 		script.set('remove', function(object:FlxBasic, ?splice:Bool = false) return remove(object, splice));
-		script.set('switchToScriptedState', ScriptedState.switchTo);
+		script.set('switchToScriptedState', ScriptedState.switchToScriptedState);
 
 		try
 		{
 			script.execute();
 			callHook(['create', 'onCreate']);
+			callHook(['createPost', 'postCreate', 'onCreatePost']);
 		}
 		catch(e:IrisError)
 		{
@@ -120,7 +125,7 @@ class ScriptedState extends MusicBeatState
 	{
 		callHook(['update', 'onUpdate'], [elapsed]);
 		super.update(elapsed);
-		callHook(['updatePost', 'onUpdatePost'], [elapsed]);
+		callHook(['postUpdate', 'updatePost', 'onUpdatePost'], [elapsed]);
 	}
 
 	override public function stepHit():Void

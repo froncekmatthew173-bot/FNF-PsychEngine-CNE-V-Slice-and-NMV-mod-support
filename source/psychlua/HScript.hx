@@ -99,9 +99,9 @@ class HScript extends Iris
 			isFunkinScript = Paths.isFunkinScript(filePath);
 			#end
 			#if MODS_ALLOWED
-			var myFolder:Array<String> = filePath.split('/');
-			if(myFolder[0] + '/' == Paths.mods() && (Mods.currentModDirectory == myFolder[1] || Mods.getGlobalMods().contains(myFolder[1]))) //is inside mods folder
-				this.modFolder = myFolder[1];
+			var modName:String = Paths.modNameFromPath(filePath);
+			if(modName.length > 0 && (Mods.currentModDirectory == modName || Mods.getGlobalMods().contains(modName)))
+				this.modFolder = modName;
 			#end
 		}
 		var scriptThing:String = file;
@@ -192,7 +192,7 @@ class HScript extends Iris
 		set('Note', objects.Note);
 		set('CustomSubstate', CustomSubstate);
 		set('ScriptedState', states.ScriptedState);
-		set('switchToScriptedState', states.ScriptedState.switchTo);
+		set('switchToScriptedState', states.ScriptedState.switchToScriptedState);
 		#if (!flash && sys)
 		set('FlxRuntimeShader', flixel.addons.display.FlxRuntimeShader);
 		set('ErrorHandledRuntimeShader', shaders.ErrorHandledShader.ErrorHandledRuntimeShader);

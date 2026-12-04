@@ -216,71 +216,71 @@ class Song
 
 		for(mod in modNames)
 		{
-			var songsPath:String = Paths.mods('$mod/assets/songs');
-			if(!FileSystem.exists(songsPath) || !FileSystem.isDirectory(songsPath))
-				continue;
-
-			var songFolders:Array<String> = FileSystem.readDirectory(songsPath);
-			for(songFolder in songFolders)
+			for(songsPath in Paths.modPathCandidates(mod, 'assets/songs'))
 			{
-				var songPath:String = haxe.io.Path.join([songsPath, songFolder]);
-				if(!FileSystem.isDirectory(songPath)) continue;
-
-				var metadataPath:String = haxe.io.Path.join([songPath, 'meta.json']);
-				if(!FileSystem.exists(metadataPath)) continue;
-				var metadata:Dynamic = Json.parse(File.getContent(metadataPath));
-				if(metadata == null || metadata.bpm == null) continue;
-				var displayName:String = Reflect.field(metadata, 'displayName');
-				if(Paths.formatToSongPath(songFolder) != formattedFolder &&
-					(displayName == null || Paths.formatToSongPath(displayName) != formattedFolder))
-					continue;
-
-				var difficultySuffix:String = '';
-				if(formattedSong != 'events' && formattedSong != formattedFolder &&
-					formattedSong.startsWith(formattedFolder + '-'))
-					difficultySuffix = formattedSong.substr(formattedFolder.length + 1);
-
-				var difficulties:Array<Dynamic> = cast Reflect.field(metadata, 'difficulties');
-				var difficulty:String = difficultySuffix.length > 0 ? difficultySuffix : Paths.formatToSongPath(Difficulty.getDefault());
-				if(difficulties != null && difficulties.length > 0)
+				if(!FileSystem.exists(songsPath) || !FileSystem.isDirectory(songsPath)) continue;
+				var songFolders:Array<String> = FileSystem.readDirectory(songsPath);
+				for(songFolder in songFolders)
 				{
-					var selectedDifficulty:String = null;
-					for(value in difficulties)
-						if(Paths.formatToSongPath(Std.string(value)) == difficulty)
-							selectedDifficulty = Std.string(value);
+					var songPath:String = haxe.io.Path.join([songsPath, songFolder]);
+					if(!FileSystem.isDirectory(songPath)) continue;
 
-					if(selectedDifficulty == null)
+					var metadataPath:String = haxe.io.Path.join([songPath, 'meta.json']);
+					if(!FileSystem.exists(metadataPath)) continue;
+					var metadata:Dynamic = Json.parse(File.getContent(metadataPath));
+					if(metadata == null || metadata.bpm == null) continue;
+					var displayName:String = Reflect.field(metadata, 'displayName');
+					if(Paths.formatToSongPath(songFolder) != formattedFolder &&
+						(displayName == null || Paths.formatToSongPath(displayName) != formattedFolder))
+						continue;
+
+					var difficultySuffix:String = '';
+					if(formattedSong != 'events' && formattedSong != formattedFolder &&
+						formattedSong.startsWith(formattedFolder + '-'))
+						difficultySuffix = formattedSong.substr(formattedFolder.length + 1);
+
+					var difficulties:Array<Dynamic> = cast Reflect.field(metadata, 'difficulties');
+					var difficulty:String = difficultySuffix.length > 0 ? difficultySuffix : Paths.formatToSongPath(Difficulty.getDefault());
+					if(difficulties != null && difficulties.length > 0)
 					{
-						selectedDifficulty = Std.string(difficulties[0]);
+						var selectedDifficulty:String = null;
 						for(value in difficulties)
-							if(Paths.formatToSongPath(Std.string(value)) == Paths.formatToSongPath(Difficulty.getDefault()))
+							if(Paths.formatToSongPath(Std.string(value)) == difficulty)
 								selectedDifficulty = Std.string(value);
+
+						if(selectedDifficulty == null)
+						{
+							selectedDifficulty = Std.string(difficulties[0]);
+							for(value in difficulties)
+								if(Paths.formatToSongPath(Std.string(value)) == Paths.formatToSongPath(Difficulty.getDefault()))
+									selectedDifficulty = Std.string(value);
+						}
+						difficulty = selectedDifficulty;
 					}
-					difficulty = selectedDifficulty;
-				}
 
-				var chartPath:String = haxe.io.Path.join([songPath, 'charts', '${Paths.formatToSongPath(difficulty)}.json']);
-				if(!FileSystem.exists(chartPath)) continue;
+					var chartPath:String = haxe.io.Path.join([songPath, 'charts', '${Paths.formatToSongPath(difficulty)}.json']);
+					if(!FileSystem.exists(chartPath)) continue;
 
-				var chart:Dynamic = Json.parse(File.getContent(chartPath));
-				var eventsPath:String = haxe.io.Path.join([songPath, 'events.json']);
-				if(FileSystem.exists(eventsPath))
-				{
-					var globalEvents:Dynamic = Json.parse(File.getContent(eventsPath));
-					if(globalEvents != null && globalEvents.events != null)
+					var chart:Dynamic = Json.parse(File.getContent(chartPath));
+					var eventsPath:String = haxe.io.Path.join([songPath, 'events.json']);
+					if(FileSystem.exists(eventsPath))
 					{
-						var chartEvents:Array<Dynamic> = cast Reflect.field(chart, 'events');
-						if(chartEvents == null) chartEvents = [];
-						chart.events = chartEvents.concat(cast globalEvents.events);
+						var globalEvents:Dynamic = Json.parse(File.getContent(eventsPath));
+						if(globalEvents != null && globalEvents.events != null)
+						{
+							var chartEvents:Array<Dynamic> = cast Reflect.field(chart, 'events');
+							if(chartEvents == null) chartEvents = [];
+							chart.events = chartEvents.concat(cast globalEvents.events);
+						}
 					}
-				}
 
-				var songName:String = displayName;
-				if(songName == null || songName.length < 1) songName = songFolder;
-				var pack:CodenamePackage = Codename.convert(chart, metadata, songName);
-				pack.song.song = songFolder;
-				_lastPath = formattedSong == 'events' ? eventsPath : chartPath;
-				return pack;
+					var songName:String = displayName;
+					if(songName == null || songName.length < 1) songName = songFolder;
+					var pack:CodenamePackage = Codename.convert(chart, metadata, songName);
+					pack.song.song = songFolder;
+					_lastPath = formattedSong == 'events' ? eventsPath : chartPath;
+					return pack;
+				}
 			}
 		}
 		return null;
@@ -297,10 +297,10 @@ class Song
 		for(mod in modNames)
 		{
 			var variationSuffix:String = variation != null && variation.length > 0 ? '-$variation' : '';
-			var songRoots:Array<String> = [
-				Paths.mods('$mod/data/songs'),
-				Paths.mods('$mod/assets/data/songs')
-			];
+			var songRoots:Array<String> = [];
+			for(relativePath in ['data/songs', 'assets/data/songs'])
+				for(root in Paths.modPathCandidates(mod, relativePath))
+					if(!songRoots.contains(root)) songRoots.push(root);
 			for(root in songRoots)
 			{
 				if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;

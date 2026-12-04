@@ -210,49 +210,52 @@ class FreeplayState extends MusicBeatState
 		#if MODS_ALLOWED
 		for(mod in Mods.parseList().enabled)
 		{
-			var songsPath:String = Paths.mods('$mod/assets/songs');
-			if(!FileSystem.exists(songsPath) || !FileSystem.isDirectory(songsPath)) continue;
-
-			var songFolders:Array<String> = FileSystem.readDirectory(songsPath);
-			songFolders.sort(Reflect.compare);
-			for(songFolder in songFolders)
+			for(songsPath in Paths.modPathCandidates(mod, 'assets/songs'))
 			{
-				var songPath:String = haxe.io.Path.join([songsPath, songFolder]);
-				var metadataPath:String = haxe.io.Path.join([songPath, 'meta.json']);
-				var chartsPath:String = haxe.io.Path.join([songPath, 'charts']);
-				if(!FileSystem.isDirectory(songPath) || !FileSystem.exists(metadataPath) || !FileSystem.isDirectory(chartsPath))
-					continue;
+				if(!FileSystem.exists(songsPath) || !FileSystem.isDirectory(songsPath)) continue;
 
-				try
+				var songFolders:Array<String> = FileSystem.readDirectory(songsPath);
+				songFolders.sort(Reflect.compare);
+				for(songFolder in songFolders)
 				{
-					var metadata:Dynamic = Json.parse(File.getContent(metadataPath));
-					if(metadata == null) continue;
-					var difficulties:Array<Dynamic> = cast Reflect.field(metadata, 'difficulties');
-					if(difficulties == null || difficulties.length < 1) continue;
+					var songPath:String = haxe.io.Path.join([songsPath, songFolder]);
+					var metadataPath:String = haxe.io.Path.join([songPath, 'meta.json']);
+					var chartsPath:String = haxe.io.Path.join([songPath, 'charts']);
+					if(!FileSystem.isDirectory(songPath) || !FileSystem.exists(metadataPath) || !FileSystem.isDirectory(chartsPath))
+						continue;
 
-					var available:Array<String> = [];
-					for(difficulty in difficulties)
+					try
 					{
-						var diff:String = Paths.formatToSongPath(Std.string(difficulty));
-						if(diff.length > 0 && FileSystem.exists(haxe.io.Path.join([chartsPath, '$diff.json'])))
-							available.push(Std.string(difficulty));
-					}
-					if(available.length < 1) continue;
+						var metadata:Dynamic = Json.parse(File.getContent(metadataPath));
+						if(metadata == null) continue;
+						var difficulties:Array<Dynamic> = cast Reflect.field(metadata, 'difficulties');
+						if(difficulties == null || difficulties.length < 1) continue;
 
-					var displayName:String = Reflect.field(metadata, 'displayName');
-					if(displayName == null || displayName.length < 1) displayName = songFolder;
-					var icon:String = Reflect.field(metadata, 'icon');
-					if(icon == null || icon.length < 1) icon = 'face';
-					var color:FlxColor = metadata.color != null ? CoolUtil.colorFromString(Std.string(metadata.color)) : FlxColor.WHITE;
-					var song:SongMetadata = new SongMetadata(displayName, -1, icon, color);
-					song.folder = mod;
-					song.songId = songFolder;
-					song.codenameDifficulties = available;
-					songs.push(song);
-				}
-				catch(e:Dynamic)
-				{
-					trace('Failed to load Codename Engine song metadata "$metadataPath": $e');
+						var available:Array<String> = [];
+						for(difficulty in difficulties)
+						{
+							var diff:String = Paths.formatToSongPath(Std.string(difficulty));
+							if(diff.length > 0 && FileSystem.exists(haxe.io.Path.join([chartsPath, '$diff.json'])))
+								available.push(Std.string(difficulty));
+						}
+						if(available.length < 1) continue;
+
+						var displayName:String = Reflect.field(metadata, 'displayName');
+						if(displayName == null || displayName.length < 1) displayName = songFolder;
+						var icon:String = Reflect.field(metadata, 'icon');
+						if(icon == null || icon.length < 1) icon = 'face';
+						var color:FlxColor = metadata.color != null ? CoolUtil.colorFromString(Std.string(metadata.color)) : FlxColor.WHITE;
+						var song:SongMetadata = new SongMetadata(displayName, -1, icon, color);
+						song.folder = mod;
+						song.songId = songFolder;
+						song.codenameDifficulties = available;
+						if(!songs.exists((existing) -> existing.folder == mod && existing.songId == songFolder))
+							songs.push(song);
+					}
+					catch(e:Dynamic)
+					{
+						trace('Failed to load Codename Engine song metadata "$metadataPath": $e');
+					}
 				}
 			}
 		}
@@ -264,10 +267,10 @@ class FreeplayState extends MusicBeatState
 		#if MODS_ALLOWED
 		for(mod in Mods.parseList().enabled)
 		{
-			var songRoots:Array<String> = [
-				Paths.mods('$mod/data/songs'),
-				Paths.mods('$mod/assets/data/songs')
-			];
+			var songRoots:Array<String> = [];
+			for(relativePath in ['data/songs', 'assets/data/songs'])
+				for(root in Paths.modPathCandidates(mod, relativePath))
+					if(!songRoots.contains(root)) songRoots.push(root);
 			for(root in songRoots)
 			{
 				if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;
@@ -320,7 +323,9 @@ class FreeplayState extends MusicBeatState
 							song.songId = songFolder;
 							song.variation = variation;
 							song.codenameDifficulties = difficulties;
-							songs.push(song);
+							if(!songs.exists((existing) -> existing.folder == mod && existing.songId == songFolder &&
+								existing.variation == variation))
+								songs.push(song);
 						}
 					}
 					catch(e:Dynamic)
