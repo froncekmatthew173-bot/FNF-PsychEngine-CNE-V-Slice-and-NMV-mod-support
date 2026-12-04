@@ -23,9 +23,9 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		super(0);
 		this.disruptor = new GoldenWavySprite(-600, -200);
 		this.disruptor.loadGraphic(Paths.getPath("images/" + "golden/inspicable/disruptor" + ".png", "IMAGE"));
-		this.disruptor.waveShader.uSpeed.value = [1.45];
-		this.disruptor.waveShader.uFrequency.value = [1.2];
-		this.disruptor.waveShader.uWaveAmplitude.value = [.275];
+		if (this.disruptor.waveShader.uSpeed != null) this.disruptor.waveShader.uSpeed.value = [1.45];
+		if (this.disruptor.waveShader.uFrequency != null) this.disruptor.waveShader.uFrequency.value = [1.2];
+		if (this.disruptor.waveShader.uWaveAmplitude != null) this.disruptor.waveShader.uWaveAmplitude.value = [.275];
 		this.disruptor.alpha = .25;
 		this.disruptor.scrollFactor.set(.1, .1);
 		this.add(this.disruptor);
@@ -37,10 +37,10 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		this.add(this.back);
 		this.front = new FlxSprite(-275, 35).loadGraphic(Paths.getPath("images/" + "golden/inspicable/frontLayer" + ".png", "IMAGE"));
 		this.frontShader = new GoldenTubeShader();
-		this.frontShader.speed.value = [.125];
-		this.frontShader.verticalAmount.value = [.075];
-		this.frontShader.verticalSpeed.value = [.15];
-		this.frontShader.verticalOffset.value = [.2];
+		this.frontShader.speed = [.125];
+		this.frontShader.verticalAmount = [.075];
+		this.frontShader.verticalSpeed = [.15];
+		this.frontShader.verticalOffset = [.2];
 		if (!(GoldenQuality.potatoMode || GoldenQuality.savedSuperLow)) {
 			this.front.shader = this.frontShader;
 		}
@@ -131,9 +131,9 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 			return;
 		}
 		var seconds = Math.max(0, time) / 1000;
-		this.backShader.iTime.value[0] = seconds + 1;
-		this.frontShader.iTime.value[0] = seconds;
-		this.disruptor.waveShader.iTime.value[0] = seconds;
+		if (this.backShader.iTime != null) this.backShader.iTime.value[0] = seconds + 1;
+		if (this.frontShader.iTime != null) this.frontShader.iTime.value[0] = seconds;
+		if (this.disruptor.waveShader.iTime != null) this.disruptor.waveShader.iTime.value[0] = seconds;
 		var beat = Math.max(0, time) * 201 / 60000;
 		var base = beat >= 228 && beat < 356 ? 0.6 : 0.4;
 		this.shade.alpha = Math.max(0, Math.min(1, base + Math.sin(seconds) / 2.5));
