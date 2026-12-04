@@ -9,11 +9,61 @@ class GoldenWavyShader extends FlxGraphicsShader {
 	public var uFrequency:Dynamic = null;
 	public var uWaveAmplitude:Dynamic = null;
 	public var frameUv:Dynamic = null;
-	public var frameSize:Dynamic = null;
 	public var wrap:Dynamic = null;
 
 	public function new() {
 		super();
+		if (__glFragmentSource == null) {
+			__glFragmentSource = "
+				varying float openfl_Alphav;
+				varying vec2 openfl_TextureCoordv;
+				uniform sampler2D bitmap;
+				uniform float iTime;
+				uniform float uSpeed;
+				uniform float uFrequency;
+				uniform float uWaveAmplitude;
+				uniform vec4 frameUv;
+				uniform bool wrap;
+
+				float wrapMe(float value) {
+					if (value < 0.0) return value + 1.0;
+					if (value > 1.0) return value - 1.0;
+					return value;
+				}
+
+				void main() {
+					vec2 uv = (openfl_TextureCoordv - frameUv.xy) / frameUv.zw;
+					float offsetY = sin(uv.y * uFrequency * 3.0 - iTime * uSpeed) * (uWaveAmplitude * 0.4);
+					float offsetX = sin(uv.x * uFrequency * 3.0 + iTime * uSpeed) * (uWaveAmplitude * 0.4);
+					uv.x += offsetX + offsetY * sin(iTime * uSpeed) * 1.2;
+					uv.y += offsetY + offsetX * cos(iTime * uSpeed) * 1.5;
+					if (wrap) {
+						uv.x = wrapMe(uv.x);
+						uv.y = wrapMe(uv.y);
+					} else {
+						uv = clamp(uv, vec2(0.0), vec2(1.0));
+					}
+					uv = uv * frameUv.zw + frameUv.xy;
+					gl_FragColor = texture2D(bitmap, uv) * openfl_Alphav;
+				}";
+		}
+		if (__glVertexSource == null) {
+			__glVertexSource = "
+				attribute float openfl_Alpha;
+				attribute vec4 openfl_Position;
+				attribute vec2 openfl_TextureCoord;
+				uniform mat4 openfl_Matrix;
+				varying float openfl_Alphav;
+				varying vec2 openfl_TextureCoordv;
+
+				void main() {
+					openfl_Alphav = openfl_Alpha;
+					openfl_TextureCoordv = openfl_TextureCoord;
+					gl_Position = openfl_Matrix * openfl_Position;
+				}";
+		}
+		__isGenerated = true;
+		__initGL();
 	}
 }
 
@@ -38,9 +88,6 @@ class GoldenWavySprite extends FlxSprite {
 			values[1] = uv.y;
 			values[2] = uv.width;
 			values[3] = uv.height;
-			var size = this.waveShader.frameSize.value;
-			size[0] = this.frame.sourceSize.x;
-			size[1] = this.frame.sourceSize.y;
 		}
 		if (!this.tileWorld || this.get_width() <= 0 || this.get_height() <= 0) {
 			super.draw();
