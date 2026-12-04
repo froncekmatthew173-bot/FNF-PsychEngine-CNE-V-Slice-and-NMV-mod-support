@@ -67,6 +67,8 @@ NightmareVision packs can be placed under `content/<mod>/` and enabled in the Mo
 
 Mods can add HScript-backed states with `states/<name>.hx`, `scripts/states/<name>.hx`, `data/states/<name>.hx`, or `data/scripts/states/<name>.hx`, then switch to one with `switchToScriptedState("<name>")`. State scripts may define `create`/`onCreate`, `createPost`/`postCreate`/`onCreatePost`, `update`/`onUpdate`, `postUpdate`/`updatePost`/`onUpdatePost`, `stepHit`, `beatHit`, `sectionHit`, and `destroy` hooks.
 
+Psych-style Lua runtime shaders (`.frag`/`.vert`) are loaded from shared assets and active/global mods, including Codename `assets/shaders/` and NightmareVision `content/<mod>/shaders/` layouts. Runtime shader support still depends on a non-Flash `sys` target and the in-game shader setting being enabled; this does not implement other engines' shader APIs or rendering pipelines.
+
 These are compatibility adapters, not complete reimplementations of either engine. Engine-specific scripting APIs, class-based scripts, advanced stage behavior, and some native rendering features (including complex multi-atlas or AnimateAtlas setups) may still require porting to Psych APIs or formats. The Chart Editor can also convert Codename and V-Slice charts into Psych chart JSON.
 
 
