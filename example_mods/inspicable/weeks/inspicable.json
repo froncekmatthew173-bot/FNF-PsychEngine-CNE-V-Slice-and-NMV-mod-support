@@ -1,11 +1,11 @@
 {
 	"songs": [
-		["Inspicable", "inspicable", [0, 88, 2]]
+		["Inspicable", "disruption-bambi", [0, 88, 2]]
 	],
 	"weekCharacters": [
-		"inspicable",
-		"bf-golden",
-		"gf-inspicable"
+		"",
+		"",
+		""
 	],
 	"weekBackground": "inspicable",
 	"storyName": "Inspicable",
