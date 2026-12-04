@@ -1,5 +1,7 @@
 package states.stages;
 
+import states.stages.objects.*;
+
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.util.FlxAxes;
