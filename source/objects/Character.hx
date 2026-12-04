@@ -108,13 +108,14 @@ class Character extends FlxSprite
 		animOffsets = [];
 		curCharacter = character;
 		var characterPath:String = 'characters/$character.json';
-
 		var path:String = Paths.getPath(characterPath, TEXT);
-		#if MODS_ALLOWED
-		if (!FileSystem.exists(path))
-		#else
-		if (!Assets.exists(path))
-		#end
+		var nativeFunkinPath:String = Paths.getPath('data/characters/$character.json', TEXT);
+		var codenamePath:String = Paths.getPath('data/characters/$character.xml', TEXT);
+		if(!characterFileExists(path) && characterFileExists(nativeFunkinPath))
+			path = nativeFunkinPath;
+		else if(!characterFileExists(path) && !characterFileExists(nativeFunkinPath) && characterFileExists(codenamePath))
+			path = codenamePath;
+		if(!characterFileExists(path))
 		{
 			path = Paths.getSharedPath('characters/' + DEFAULT_CHARACTER + '.json'); //If a character couldn't be found, change him to BF just to prevent a crash
 			missingCharacter = true;
@@ -122,13 +123,18 @@ class Character extends FlxSprite
 			missingText.alignment = CENTER;
 		}
 
+		var startingAnimation:String = null;
+		var nativeDanceEvery:Null<Int> = null;
 		try
 		{
-			#if MODS_ALLOWED
-			loadCharacterFile(Json.parse(File.getContent(path)));
-			#else
-			loadCharacterFile(Json.parse(Assets.getText(path)));
-			#end
+			var raw:String = readCharacterText(path);
+			var json:Dynamic = path.endsWith('.xml') ? codenameCharacterData(Xml.parse(raw).firstElement(), isPlayer) : Json.parse(raw);
+			if(!Reflect.hasField(json, 'image') && Reflect.hasField(json, 'assetPath'))
+				json = funkinCharacterData(json, isPlayer, character);
+			startingAnimation = Reflect.field(json, 'startingAnimation');
+			loadCharacterFile(json);
+			if(Reflect.field(json, 'danceEvery') != null)
+				nativeDanceEvery = Std.int(Math.max(1, Math.round(numberValue(json.danceEvery, 2))));
 		}
 		catch(e:Dynamic)
 		{
@@ -138,7 +144,130 @@ class Character extends FlxSprite
 		skipDance = false;
 		hasMissAnimations = hasAnimation('singLEFTmiss') || hasAnimation('singDOWNmiss') || hasAnimation('singUPmiss') || hasAnimation('singRIGHTmiss');
 		recalculateDanceIdle();
+		if(nativeDanceEvery != null) danceEveryNumBeats = nativeDanceEvery;
 		dance();
+		if(startingAnimation != null && hasAnimation(startingAnimation))
+			playAnim(startingAnimation);
+	}
+
+	static function characterFileExists(path:String):Bool
+	{
+		#if MODS_ALLOWED
+		if(FileSystem.exists(path)) return true;
+		#end
+		return Assets.exists(path, TEXT);
+	}
+
+	static function readCharacterText(path:String):String
+	{
+		#if MODS_ALLOWED
+		if(FileSystem.exists(path)) return File.getContent(path);
+		#end
+		return Assets.getText(path);
+	}
+
+	static function funkinCharacterData(data:Dynamic, isPlayer:Bool, character:String):Dynamic
+	{
+		var healthIcon:Dynamic = Reflect.field(data, 'healthIcon');
+		var icon:String = healthIcon != null && Reflect.field(healthIcon, 'id') != null ?
+			Std.string(Reflect.field(healthIcon, 'id')) : character;
+		var animations:Array<Dynamic> = [];
+		var sourceAnimations:Array<Dynamic> = cast Reflect.field(data, 'animations');
+		if(sourceAnimations != null)
+			for(anim in sourceAnimations)
+			{
+				if(anim == null || Reflect.field(anim, 'name') == null) continue;
+				var animAssetPath:String = Reflect.field(anim, 'assetPath');
+				if(animAssetPath != null && animAssetPath.startsWith('images/'))
+					animAssetPath = animAssetPath.substr('images/'.length);
+				animations.push({
+					anim: anim.name,
+					name: Reflect.field(anim, 'prefix') != null ? anim.prefix : anim.name,
+					fps: numberValue(Reflect.field(anim, 'frameRate'), 24),
+					loop: Reflect.field(anim, 'looped') == true,
+					indices: Reflect.field(anim, 'frameIndices'),
+					offsets: Reflect.field(anim, 'offsets'),
+					assetPath: animAssetPath
+				});
+			}
+
+		var offsets:Array<Dynamic> = cast Reflect.field(data, 'offsets');
+		var cameraOffsets:Array<Dynamic> = cast Reflect.field(data, 'cameraOffsets');
+		var flipX:Bool = Reflect.field(data, 'flipX') == true;
+		var renderType:String = Reflect.field(data, 'renderType') != null ? Std.string(data.renderType) : 'sparrow';
+		var image:String = Std.string(Reflect.field(data, 'assetPath'));
+		if(image.startsWith('images/')) image = image.substr('images/'.length);
+		return {
+			image: image,
+			renderType: renderType,
+			animations: animations,
+			scale: numberValue(Reflect.field(data, 'scale'), 1),
+			sing_duration: numberValue(Reflect.field(data, 'singTime'), 4),
+			healthicon: icon,
+			position: offsets != null ? offsets : [0, 0],
+			camera_position: cameraOffsets != null ? cameraOffsets : [0, 0],
+			flip_x: flipX != isPlayer,
+			no_antialiasing: Reflect.field(data, 'isPixel') == true,
+			healthbar_colors: [161, 161, 161],
+			vocals_file: '',
+			danceEvery: numberValue(Reflect.field(data, 'danceEvery'), 2),
+			startingAnimation: Reflect.field(data, 'startingAnimation')
+		};
+	}
+
+	static function codenameCharacterData(xml:Xml, isPlayer:Bool):Dynamic
+	{
+		if(xml == null || xml.nodeName != 'character')
+			throw 'Codename character XML must have a <character> root.';
+		var sprite:String = xml.get('sprite');
+		if(sprite == null || sprite.length < 1)
+			throw 'Codename character XML is missing its sprite attribute.';
+
+		var animations:Array<Dynamic> = [];
+		for(anim in xml.elementsNamed('anim'))
+		{
+			var name:String = anim.get('name');
+			if(name == null || name.length < 1) continue;
+			var indices:Array<Int> = [];
+			var indicesText:String = anim.get('indices');
+			if(indicesText != null)
+				for(value in indicesText.split(','))
+				{
+					var index:Null<Int> = Std.parseInt(value.trim());
+					if(index != null) indices.push(index);
+				}
+			animations.push({
+				anim: name,
+				name: anim.get('anim') != null ? anim.get('anim') : name,
+				fps: numberValue(anim.get('fps'), 24),
+				loop: anim.get('loop') == 'true',
+				indices: indices,
+				offsets: [numberValue(anim.get('x'), 0), numberValue(anim.get('y'), 0)]
+			});
+		}
+
+		var iconColor:FlxColor = xml.get('color') != null ? CoolUtil.colorFromString(xml.get('color')) : FlxColor.fromRGB(161, 161, 161);
+		var playerFlip:Bool = xml.get('flipX') == 'true';
+		return {
+			image: 'characters/$sprite',
+			animations: animations,
+			scale: numberValue(xml.get('scale'), 1),
+			sing_duration: numberValue(xml.get('holdTime'), 4),
+			healthicon: xml.get('icon') != null ? xml.get('icon') : 'face',
+			position: [numberValue(xml.get('x'), 0), numberValue(xml.get('y'), 0)],
+			camera_position: [numberValue(xml.get('camx'), 0), numberValue(xml.get('camy'), 0)],
+			flip_x: playerFlip != isPlayer,
+			no_antialiasing: xml.get('antialiasing') == 'false',
+			healthbar_colors: [iconColor.red, iconColor.green, iconColor.blue],
+			vocals_file: ''
+		};
+	}
+
+	static function numberValue(value:Dynamic, fallback:Float):Float
+	{
+		if(value == null) return fallback;
+		var parsed:Float = Std.parseFloat(Std.string(value));
+		return Math.isFinite(parsed) ? parsed : fallback;
 	}
 
 	public function loadCharacterFile(json:Dynamic)
@@ -156,7 +285,22 @@ class Character extends FlxSprite
 
 		if(!isAnimateAtlas)
 		{
-			frames = Paths.getMultiAtlas(json.image.split(','));
+			var renderType:String = Reflect.field(json, 'renderType') != null ? Std.string(json.renderType) : '';
+			if(renderType == 'packer')
+				frames = Paths.getPackerAtlas(json.image);
+			else
+			{
+				var images:Array<String> = json.image.split(',');
+				var sourceAnimations:Array<Dynamic> = cast Reflect.field(json, 'animations');
+				if(sourceAnimations != null)
+					for(anim in sourceAnimations)
+					{
+						var assetPath:String = Reflect.field(anim, 'assetPath');
+						if(assetPath != null && !images.contains(assetPath))
+							images.push(assetPath);
+					}
+				frames = Paths.getMultiAtlas(images);
+			}
 		}
 		#if flxanimate
 		else

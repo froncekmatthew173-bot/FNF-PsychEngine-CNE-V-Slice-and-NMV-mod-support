@@ -58,6 +58,15 @@ There you can learn how to use the 212 PlayState funcions in your mod!
 * Comes with a Mod Organizing/Disabling Menu.
 ![Mod Support](docs/img/ModsMenu.png)
 
+### Other engine mod support
+Codename Engine mod folders can be placed under `mods/` and enabled in the Mods menu. The engine can discover songs from `assets/songs/<song>/meta.json` and `charts/`, convert their charts at load time, and resolve common assets from Codename's `assets/` layout. Basic Codename XML character and stage definitions are also adapted to Psych characters and stage props. Common HScript lifecycle hooks and character-script context are bridged where possible.
+
+Official Funkin mod folders can be placed under `mods/` and enabled in the Mods menu. Freeplay supports the default and declared alternate variations under `data/songs/<song>/`; charts and variation metadata are converted at load time. Native `data/characters/` character definitions and `data/stages/` stage props are adapted to Psych's sprite, animation, positioning, and camera data. Common `music/<song>/` audio paths and assets in the mod's `assets/` tree are also resolved.
+
+Mods can add HScript-backed states with `states/<name>.hx`, `scripts/states/<name>.hx`, `data/states/<name>.hx`, or `data/scripts/states/<name>.hx`, then switch to one with `switchToScriptedState("<name>")`. State scripts may define `create`, `update(elapsed)`, `updatePost(elapsed)`, `stepHit(step)`, `beatHit(beat)`, `sectionHit(section)`, and `destroy` hooks.
+
+These are compatibility adapters, not complete reimplementations of either engine. Engine-specific scripting APIs, class-based scripts, advanced stage behavior, and some native rendering features (including complex multi-atlas or AnimateAtlas setups) may still require porting to Psych APIs or formats. The Chart Editor can also convert Codename and V-Slice charts into Psych chart JSON.
+
 
 ## Atleast one change to every week:
 ### Week 1:

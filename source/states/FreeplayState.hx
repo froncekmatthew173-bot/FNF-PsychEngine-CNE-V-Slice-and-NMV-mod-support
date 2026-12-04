@@ -60,13 +60,15 @@ class FreeplayState extends MusicBeatState
 		persistentUpdate = true;
 		PlayState.isStoryMode = false;
 		WeekData.reloadWeekFiles(false);
+		addCodenameSongs();
+		addFunkinSongs();
 
 		#if DISCORD_ALLOWED
 		// Updating Discord Rich Presence
 		DiscordClient.changePresence("In the Menus", null);
 		#end
 
-		if(WeekData.weeksList.length < 1)
+		if(WeekData.weeksList.length < 1 && songs.length < 1)
 		{
 			FlxTransitionableState.skipNextTransIn = true;
 			persistentUpdate = false;
@@ -203,6 +205,134 @@ class FreeplayState extends MusicBeatState
 		songs.push(new SongMetadata(songName, weekNum, songCharacter, color));
 	}
 
+	function addCodenameSongs()
+	{
+		#if MODS_ALLOWED
+		for(mod in Mods.parseList().enabled)
+		{
+			var songsPath:String = Paths.mods('$mod/assets/songs');
+			if(!FileSystem.exists(songsPath) || !FileSystem.isDirectory(songsPath)) continue;
+
+			var songFolders:Array<String> = FileSystem.readDirectory(songsPath);
+			songFolders.sort(Reflect.compare);
+			for(songFolder in songFolders)
+			{
+				var songPath:String = haxe.io.Path.join([songsPath, songFolder]);
+				var metadataPath:String = haxe.io.Path.join([songPath, 'meta.json']);
+				var chartsPath:String = haxe.io.Path.join([songPath, 'charts']);
+				if(!FileSystem.isDirectory(songPath) || !FileSystem.exists(metadataPath) || !FileSystem.isDirectory(chartsPath))
+					continue;
+
+				try
+				{
+					var metadata:Dynamic = Json.parse(File.getContent(metadataPath));
+					if(metadata == null) continue;
+					var difficulties:Array<Dynamic> = cast Reflect.field(metadata, 'difficulties');
+					if(difficulties == null || difficulties.length < 1) continue;
+
+					var available:Array<String> = [];
+					for(difficulty in difficulties)
+					{
+						var diff:String = Paths.formatToSongPath(Std.string(difficulty));
+						if(diff.length > 0 && FileSystem.exists(haxe.io.Path.join([chartsPath, '$diff.json'])))
+							available.push(Std.string(difficulty));
+					}
+					if(available.length < 1) continue;
+
+					var displayName:String = Reflect.field(metadata, 'displayName');
+					if(displayName == null || displayName.length < 1) displayName = songFolder;
+					var icon:String = Reflect.field(metadata, 'icon');
+					if(icon == null || icon.length < 1) icon = 'face';
+					var color:FlxColor = metadata.color != null ? CoolUtil.colorFromString(Std.string(metadata.color)) : FlxColor.WHITE;
+					var song:SongMetadata = new SongMetadata(displayName, -1, icon, color);
+					song.folder = mod;
+					song.songId = songFolder;
+					song.codenameDifficulties = available;
+					songs.push(song);
+				}
+				catch(e:Dynamic)
+				{
+					trace('Failed to load Codename Engine song metadata "$metadataPath": $e');
+				}
+			}
+		}
+		#end
+	}
+
+	function addFunkinSongs()
+	{
+		#if MODS_ALLOWED
+		for(mod in Mods.parseList().enabled)
+		{
+			var songRoots:Array<String> = [
+				Paths.mods('$mod/data/songs'),
+				Paths.mods('$mod/assets/data/songs')
+			];
+			for(root in songRoots)
+			{
+				if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;
+				for(songFolder in FileSystem.readDirectory(root))
+				{
+					var songPath:String = haxe.io.Path.join([root, songFolder]);
+					try
+					{
+						if(!FileSystem.isDirectory(songPath)) continue;
+						var defaultMetadataPath:String = haxe.io.Path.join([songPath, '$songFolder-metadata.json']);
+						if(!FileSystem.exists(defaultMetadataPath)) continue;
+						var defaultMetadata:Dynamic = Json.parse(File.getContent(defaultMetadataPath));
+						if(defaultMetadata == null || defaultMetadata.playData == null) continue;
+
+						var variations:Array<String> = [''];
+						var declaredVariations:Array<Dynamic> = cast Reflect.field(defaultMetadata.playData, 'songVariations');
+						if(declaredVariations != null)
+							for(value in declaredVariations)
+							{
+								var variation:String = Std.string(value);
+								if(variation.length > 0 && variation.toLowerCase() != 'default' && !variations.contains(variation))
+									variations.push(variation);
+							}
+
+						for(variation in variations)
+						{
+							var suffix:String = variation.length > 0 ? '-$variation' : '';
+							var metadataPath:String = haxe.io.Path.join([songPath, '$songFolder-metadata$suffix.json']);
+							var chartPath:String = haxe.io.Path.join([songPath, '$songFolder-chart$suffix.json']);
+							if(!FileSystem.exists(metadataPath) || !FileSystem.exists(chartPath)) continue;
+
+							var metadata:Dynamic = variation.length > 0 ? Json.parse(File.getContent(metadataPath)) : defaultMetadata;
+							if(metadata == null || metadata.playData == null || metadata.playData.difficulties == null)
+								continue;
+
+							var difficulties:Array<String> = [];
+							for(value in (cast metadata.playData.difficulties:Array<Dynamic>))
+							{
+								var difficulty:String = Std.string(value);
+								if(difficulty.length > 0) difficulties.push(difficulty);
+							}
+							if(difficulties.length < 1) continue;
+
+							var characters:Dynamic = metadata.playData.characters;
+							var icon:String = characters != null && characters.opponent != null ? characters.opponent : 'face';
+							var baseName:String = metadata.songName != null && metadata.songName.length > 0 ? metadata.songName : songFolder;
+							var displayName:String = variation.length > 0 ? '$baseName ($variation)' : baseName;
+							var song:SongMetadata = new SongMetadata(displayName, -1, icon, FlxColor.WHITE);
+							song.folder = mod;
+							song.songId = songFolder;
+							song.variation = variation;
+							song.codenameDifficulties = difficulties;
+							songs.push(song);
+						}
+					}
+					catch(e:Dynamic)
+					{
+						trace('Failed to load Funkin song metadata for "$songFolder": $e');
+					}
+				}
+			}
+		}
+		#end
+	}
+
 	function weekIsLocked(name:String):Bool
 	{
 		var leWeek:WeekData = WeekData.weeksLoaded.get(name);
@@ -217,7 +347,7 @@ class FreeplayState extends MusicBeatState
 	var stopMusicPlay:Bool = false;
 	override function update(elapsed:Float)
 	{
-		if(WeekData.weeksList.length < 1)
+		if(WeekData.weeksList.length < 1 && songs.length < 1)
 			return;
 
 		if (FlxG.sound.music.volume < 0.7)
@@ -336,8 +466,9 @@ class FreeplayState extends MusicBeatState
 				FlxG.sound.music.volume = 0;
 
 				Mods.currentModDirectory = songs[curSelected].folder;
-				var poop:String = Highscore.formatSong(songs[curSelected].songName.toLowerCase(), curDifficulty);
-				Song.loadFromJson(poop, songs[curSelected].songName.toLowerCase());
+				var songId:String = songs[curSelected].songId != null ? songs[curSelected].songId : songs[curSelected].songName.toLowerCase();
+				var poop:String = Highscore.formatSong(songId, curDifficulty);
+				Song.loadFromJson(poop, songId, songs[curSelected].variation);
 				if (PlayState.SONG.needsVoices)
 				{
 					vocals = new FlxSound();
@@ -406,12 +537,12 @@ class FreeplayState extends MusicBeatState
 		else if (controls.ACCEPT && !player.playingMusic)
 		{
 			persistentUpdate = false;
-			var songLowercase:String = Paths.formatToSongPath(songs[curSelected].songName);
+			var songLowercase:String = songs[curSelected].songId != null ? songs[curSelected].songId : Paths.formatToSongPath(songs[curSelected].songName);
 			var poop:String = Highscore.formatSong(songLowercase, curDifficulty);
 
 			try
 			{
-				Song.loadFromJson(poop, songLowercase);
+				Song.loadFromJson(poop, songLowercase, songs[curSelected].variation);
 				PlayState.isStoryMode = false;
 				PlayState.storyDifficulty = curDifficulty;
 
@@ -541,7 +672,10 @@ class FreeplayState extends MusicBeatState
 		
 		Mods.currentModDirectory = songs[curSelected].folder;
 		PlayState.storyWeek = songs[curSelected].week;
-		Difficulty.loadFromWeek();
+		if(songs[curSelected].codenameDifficulties != null)
+			Difficulty.copyFrom(songs[curSelected].codenameDifficulties);
+		else
+			Difficulty.loadFromWeek();
 		
 		var savedDiff:String = songs[curSelected].lastDifficulty;
 		var lastDiff:Int = Difficulty.list.indexOf(lastDifficultyName);
@@ -615,6 +749,9 @@ class SongMetadata
 	public var color:Int = -7179779;
 	public var folder:String = "";
 	public var lastDifficulty:String = null;
+	public var codenameDifficulties:Array<String> = null;
+	public var songId:String = null;
+	public var variation:String = null;
 
 	public function new(song:String, week:Int, songCharacter:String, color:Int)
 	{

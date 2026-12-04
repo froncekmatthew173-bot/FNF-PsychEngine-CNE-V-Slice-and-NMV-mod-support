@@ -1,4 +1,4 @@
-package states.editors.content;
+package backend;
 
 import backend.Song;
 import backend.Difficulty;
@@ -137,7 +137,8 @@ class VSlice
 			var time:Float = 0;
 			allEvents.sort(sortByTime);
 
-			focusCameraEvents = allEvents.filter((event:Dynamic) -> event.e == 'FocusCamera' && (event.v == 0 || event.v == 1 || event.v.char != null));
+			focusCameraEvents = allEvents.filter((event:Dynamic) -> event != null && event.e == 'FocusCamera' &&
+				(event.v == 0 || event.v == 1 || (Reflect.isObject(event.v) && Reflect.field(event.v, 'char') != null)));
 			if(focusCameraEvents.length > 0)
 			{
 				var focusEventNum:Int = 0;
@@ -164,7 +165,7 @@ class VSlice
 							break;
 						}
 						
-						var char:Dynamic = focusEvent.v.char;
+						var char:Dynamic = Reflect.isObject(focusEvent.v) ? Reflect.field(focusEvent.v, 'char') : null;
 						if(char != null)
 							char = Std.string(char);
 						else

@@ -20,6 +20,10 @@ typedef StageFile = {
 	var camera_opponent:Array<Float>;
 	var camera_girlfriend:Array<Float>;
 	var camera_speed:Null<Float>;
+	@:optional var boyfriend_scale:Null<Float>;
+	@:optional var opponent_scale:Null<Float>;
+	@:optional var girlfriend_scale:Null<Float>;
+	@:optional var nativeStage:Null<Bool>;
 
 	@:optional var preload:Dynamic;
 	@:optional var objects:Array<Dynamic>;
@@ -76,18 +80,282 @@ class StageData {
 	}
 
 	public static function getStageFile(stage:String):StageFile {
-		try
+		var psychPath:String = Paths.getPath('stages/$stage.json', TEXT, null, true);
+		var raw:String = readText(psychPath);
+		if(raw != null)
 		{
-			var path:String = Paths.getPath('stages/' + stage + '.json', TEXT, null, true);
-			#if MODS_ALLOWED
-			if(FileSystem.exists(path))
-				return cast tjson.TJSON.parse(File.getContent(path));
-			#else
-			if(Assets.exists(path))
-				return cast tjson.TJSON.parse(Assets.getText(path));
-			#end
+			try
+			{
+				var parsed:Dynamic = Json.parse(raw);
+				if(Reflect.field(parsed, 'defaultZoom') != null && Reflect.field(parsed, 'boyfriend') != null &&
+					Reflect.field(parsed, 'girlfriend') != null && Reflect.field(parsed, 'opponent') != null)
+					return cast tjson.TJSON.parse(raw);
+			}
+			catch(e:Dynamic)
+			{
+				trace('Failed to parse Psych stage "$psychPath": $e');
+			}
+		}
+
+		var funkinPath:String = Paths.getPath('data/stages/$stage.json', TEXT);
+		raw = readText(funkinPath);
+		if(raw != null)
+		{
+			try
+			{
+				return fromFunkinStage(Json.parse(raw));
+			}
+			catch(e:Dynamic)
+			{
+				trace('Failed to parse Funkin stage "$funkinPath": $e');
+			}
+		}
+
+		var codenamePath:String = Paths.getPath('data/stages/$stage.xml', TEXT);
+		raw = readText(codenamePath);
+		if(raw != null)
+		{
+			try
+			{
+				return fromCodenameStage(Xml.parse(raw).firstElement());
+			}
+			catch(e:Dynamic)
+			{
+				trace('Failed to parse Codename stage "$codenamePath": $e');
+			}
 		}
 		return dummy();
+	}
+
+	static function readText(path:String):String
+	{
+		#if MODS_ALLOWED
+		if(FileSystem.exists(path)) return File.getContent(path);
+		#end
+		return Assets.exists(path, TEXT) ? Assets.getText(path) : null;
+	}
+
+	static function fromFunkinStage(data:Dynamic):StageFile
+	{
+		if(data == null || data.props == null)
+			throw 'Funkin stage data must contain a props array.';
+
+		var file:StageFile = dummy();
+		file.nativeStage = true;
+		file.directory = data.directory != null ? Std.string(data.directory) : '';
+		file.defaultZoom = numberValue(Reflect.field(data, 'cameraZoom'), file.defaultZoom);
+		var stageCharacters:Dynamic = Reflect.field(data, 'characters');
+		if(stageCharacters != null)
+		{
+			setFunkinCharacter(file, 'boyfriend', Reflect.field(stageCharacters, 'bf'));
+			setFunkinCharacter(file, 'opponent', Reflect.field(stageCharacters, 'dad'));
+			setFunkinCharacter(file, 'girlfriend', Reflect.field(stageCharacters, 'gf'));
+		}
+
+		var orderedObjects:Array<Dynamic> = [];
+		for(prop in (cast data.props:Array<Dynamic>))
+		{
+			if(prop == null || Reflect.field(prop, 'assetPath') == null || Reflect.field(prop, 'position') == null)
+				continue;
+
+			var asset:String = Std.string(prop.assetPath);
+			var scale:Dynamic = Reflect.field(prop, 'scale');
+			var scaleArray:Array<Float> = [1, 1];
+			if(Std.isOfType(scale, Array))
+			{
+				var values:Array<Dynamic> = cast scale;
+				if(values.length > 0) scaleArray[0] = numberValue(values[0], 1);
+				if(values.length > 1) scaleArray[1] = numberValue(values[1], scaleArray[0]);
+			}
+			else
+			{
+				var uniformScale:Float = numberValue(scale, 1);
+				scaleArray = [uniformScale, uniformScale];
+			}
+
+			var position:Array<Dynamic> = cast prop.position;
+			var animations:Array<Dynamic> = [];
+			var images:Array<String> = [asset.startsWith('images/') ? asset.substr('images/'.length) : asset];
+			if(Reflect.field(prop, 'animations') != null)
+				for(anim in (cast prop.animations:Array<Dynamic>))
+				{
+					if(anim == null || Reflect.field(anim, 'name') == null) continue;
+					var animationAsset:String = Reflect.field(anim, 'assetPath');
+					if(animationAsset != null)
+					{
+						if(animationAsset.startsWith('images/')) animationAsset = animationAsset.substr('images/'.length);
+						if(!images.contains(animationAsset)) images.push(animationAsset);
+					}
+					animations.push({
+						anim: anim.name,
+						name: Reflect.field(anim, 'prefix') != null ? anim.prefix : anim.name,
+						fps: numberValue(Reflect.field(anim, 'frameRate'), 24),
+						loop: Reflect.field(anim, 'looped') == true,
+						indices: Reflect.field(anim, 'frameIndices'),
+						offsets: Reflect.field(anim, 'offsets') != null ? anim.offsets : [0, 0]
+					});
+				}
+
+			orderedObjects.push({
+				zIndex: numberValue(Reflect.field(prop, 'zIndex'), 0),
+				name: Reflect.field(prop, 'name') != null ? prop.name : 'funkinProp${orderedObjects.length}',
+				type: asset.startsWith('#') ? 'square' : (animations.length > 0 ? 'animatedSprite' : 'sprite'),
+				image: asset.startsWith('#') ? '' : images.join(','),
+				x: position.length > 0 ? numberValue(position[0], 0) : 0,
+				y: position.length > 1 ? numberValue(position[1], 0) : 0,
+				color: asset.startsWith('#') ? asset : (Reflect.field(prop, 'color') != null ? prop.color : '#FFFFFF'),
+				scale: scaleArray,
+				scroll: Reflect.field(prop, 'scroll') != null ? prop.scroll : [1, 1],
+				alpha: numberValue(Reflect.field(prop, 'alpha'), 1),
+				angle: numberValue(Reflect.field(prop, 'angle'), 0),
+				antialiasing: Reflect.field(prop, 'isPixel') != true,
+				flipX: Reflect.field(prop, 'flipX') == true,
+				flipY: Reflect.field(prop, 'flipY') == true,
+				animations: animations,
+				firstAnimation: Reflect.field(prop, 'startingAnimation'),
+				filters: -1
+			});
+		}
+
+		for(name in ['boyfriend', 'opponent', 'girlfriend'])
+		{
+			var dataName:String = name == 'boyfriend' ? 'bf' : (name == 'opponent' ? 'dad' : 'gf');
+			var character:Dynamic = stageCharacters != null ? Reflect.field(stageCharacters, dataName) : null;
+			orderedObjects.push({
+				zIndex: character != null ? numberValue(Reflect.field(character, 'zIndex'), 0) : 0,
+				name: name,
+				type: name
+			});
+		}
+		orderedObjects.sort((a:Dynamic, b:Dynamic) -> Reflect.compare(a.zIndex, b.zIndex));
+		file.objects = orderedObjects;
+		return file;
+	}
+
+	static function setFunkinCharacter(file:StageFile, psychName:String, data:Dynamic):Void
+	{
+		if(data == null) return;
+		var position:Array<Dynamic> = cast Reflect.field(data, 'position');
+		var camera:Array<Dynamic> = cast Reflect.field(data, 'cameraOffsets');
+		var coordinates:Array<Float> = [
+			position != null && position.length > 0 ? numberValue(position[0], 0) : 0,
+			position != null && position.length > 1 ? numberValue(position[1], 0) : 0
+		];
+		var cameraOffsets:Array<Float> = [
+			camera != null && camera.length > 0 ? numberValue(camera[0], 0) : 0,
+			camera != null && camera.length > 1 ? numberValue(camera[1], 0) : 0
+		];
+		var characterScale:Float = numberValue(Reflect.field(data, 'scale'), 1);
+		switch(psychName)
+		{
+			case 'boyfriend':
+				file.boyfriend = coordinates;
+				file.camera_boyfriend = cameraOffsets;
+				file.boyfriend_scale = characterScale;
+			case 'opponent':
+				file.opponent = coordinates;
+				file.camera_opponent = cameraOffsets;
+				file.opponent_scale = characterScale;
+			case 'girlfriend':
+				file.girlfriend = coordinates;
+				file.camera_girlfriend = cameraOffsets;
+				file.girlfriend_scale = characterScale;
+		}
+	}
+
+	static function fromCodenameStage(xml:Xml):StageFile
+	{
+		if(xml == null || xml.nodeName != 'stage')
+			throw 'Codename stage XML must have a <stage> root.';
+
+		var file:StageFile = dummy();
+		file.nativeStage = true;
+		file.defaultZoom = numberValue(xml.get('zoom'), file.defaultZoom);
+		var folder:String = xml.exists('folder') ? xml.get('folder') : '';
+		var orderedObjects:Array<Dynamic> = [];
+		for(node in xml.elements())
+		{
+			switch(node.nodeName)
+			{
+				case 'boyfriend' | 'dad' | 'gf':
+					var name:String = node.nodeName == 'dad' ? 'opponent' : (node.nodeName == 'gf' ? 'girlfriend' : 'boyfriend');
+					var x:Float = numberValue(node.get('x'), Math.NaN);
+					var y:Float = numberValue(node.get('y'), Math.NaN);
+					switch(name)
+					{
+						case 'boyfriend':
+							if(Math.isFinite(x) && Math.isFinite(y)) file.boyfriend = [x, y];
+							if(node.exists('scale')) file.boyfriend_scale = numberValue(node.get('scale'), 1);
+						case 'opponent':
+							if(Math.isFinite(x) && Math.isFinite(y)) file.opponent = [x, y];
+							if(node.exists('scale')) file.opponent_scale = numberValue(node.get('scale'), 1);
+						case 'girlfriend':
+							if(Math.isFinite(x) && Math.isFinite(y)) file.girlfriend = [x, y];
+							if(node.exists('scale')) file.girlfriend_scale = numberValue(node.get('scale'), 1);
+					}
+					orderedObjects.push({name: name, type: name, zIndex: orderedObjects.length});
+				case 'sprite' | 'animatedSprite':
+					var sprite:String = node.get('sprite');
+					if(sprite == null || sprite.length < 1) continue;
+					var animations:Array<Dynamic> = [];
+					for(anim in node.elementsNamed('anim'))
+					{
+						var animName:String = anim.get('name');
+						if(animName == null) continue;
+						animations.push({
+							anim: animName,
+							name: anim.get('anim') != null ? anim.get('anim') : animName,
+							fps: numberValue(anim.get('fps'), 24),
+							loop: anim.get('loop') == 'true',
+							indices: [],
+							offsets: [numberValue(anim.get('x'), 0), numberValue(anim.get('y'), 0)]
+						});
+					}
+					var scroll:Float = numberValue(node.get('scroll'), 1);
+					var scale:Float = numberValue(node.get('scale'), 1);
+					orderedObjects.push({
+						name: node.get('name') != null ? node.get('name') : 'codenameProp${orderedObjects.length}',
+						type: animations.length > 0 ? 'animatedSprite' : 'sprite',
+						image: folder + sprite,
+						x: numberValue(node.get('x'), 0),
+						y: numberValue(node.get('y'), 0),
+						color: node.get('color') != null ? node.get('color') : '#FFFFFF',
+						scale: [scale, scale],
+						scroll: [scroll, scroll],
+						alpha: numberValue(node.get('alpha'), 1),
+						angle: numberValue(node.get('angle'), 0),
+						flipX: node.get('flipX') == 'true',
+						flipY: node.get('flipY') == 'true',
+						antialiasing: node.get('antialiasing') != 'false',
+						animations: animations,
+						firstAnimation: animations.length > 0 ? animations[0].anim : null,
+						filters: -1,
+						zIndex: orderedObjects.length
+					});
+				default:
+			}
+		}
+		for(name in ['boyfriend', 'opponent', 'girlfriend'])
+		{
+			var hasCharacter:Bool = false;
+			for(obj in orderedObjects)
+				if(obj.name == name && obj.type == name)
+				{
+					hasCharacter = true;
+					break;
+				}
+			if(!hasCharacter)
+				orderedObjects.push({name: name, type: name, zIndex: orderedObjects.length});
+		}
+		file.objects = orderedObjects;
+		return file;
+	}
+
+	static function numberValue(value:Dynamic, fallback:Float):Float
+	{
+		if(value == null) return fallback;
+		var parsed:Float = Std.parseFloat(Std.string(value));
+		return Math.isFinite(parsed) ? parsed : fallback;
 	}
 
 	public static function vanillaSongStage(songName):String
@@ -156,7 +424,7 @@ class StageData {
 						if(data.type == 'sprite')
 							spr.loadGraphic(Paths.image(data.image));
 						else
-							spr.frames = Paths.getAtlas(data.image);
+							spr.frames = Paths.getMultiAtlas(data.image.split(','));
 						
 						if(data.type == 'animatedSprite' && data.animations != null)
 						{

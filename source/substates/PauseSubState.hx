@@ -228,7 +228,7 @@ class PauseSubState extends MusicBeatSubstate
 				{
 					if(menuItems.length - 1 != curSelected && difficultyChoices.contains(daSelected))
 					{
-						Song.loadFromJson(poop, songLowercase);
+						Song.loadFromJson(poop, songLowercase, Song.loadedVariation);
 						PlayState.storyDifficulty = curSelected;
 						MusicBeatState.resetState();
 						FlxG.sound.music.volume = 0;

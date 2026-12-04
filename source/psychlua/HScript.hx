@@ -31,6 +31,9 @@ class HScript extends Iris
 	public var filePath:String;
 	public var modFolder:String;
 	public var returnValue:Dynamic;
+	public var isCodenameScript:Bool = false;
+	public var isFunkinScript:Bool = false;
+	public var disabled:Bool = false;
 
 	#if LUA_ALLOWED
 	public var parentLua:FunkinLua;
@@ -82,7 +85,7 @@ class HScript extends Iris
 	#end
 
 	public var origin:String;
-	override public function new(?parent:Dynamic, ?file:String, ?varsToBring:Any = null, ?manualRun:Bool = false)
+	override public function new(?parent:Dynamic, ?file:String, ?varsToBring:Any = null, ?manualRun:Bool = false, ?scriptThis:Dynamic = null)
 	{
 		if (file == null)
 			file = '';
@@ -91,6 +94,10 @@ class HScript extends Iris
 		if (filePath != null && filePath.length > 0)
 		{
 			this.origin = filePath;
+			#if MODS_ALLOWED
+			isCodenameScript = Paths.isCodenameScript(filePath);
+			isFunkinScript = Paths.isFunkinScript(filePath);
+			#end
 			#if MODS_ALLOWED
 			var myFolder:Array<String> = filePath.split('/');
 			if(myFolder[0] + '/' == Paths.mods() && (Mods.currentModDirectory == myFolder[1] || Mods.getGlobalMods().contains(myFolder[1]))) //is inside mods folder
@@ -104,6 +111,17 @@ class HScript extends Iris
 			var f:String = file.replace('\\', '/');
 			if(f.contains('/') && !f.contains('\n')) {
 				scriptThing = File.getContent(f);
+				if(isCodenameScript || isFunkinScript)
+				{
+					var lines:Array<String> = scriptThing.split('\n');
+					lines = lines.filter((line:String) ->
+					{
+						var trimmed:String = line.trim();
+						if(!trimmed.startsWith('import ') || !trimmed.endsWith(';')) return true;
+						return !(isCodenameScript || trimmed.startsWith('import funkin.'));
+					});
+					scriptThing = lines.join('\n');
+				}
 				scriptName = f;
 			}
 		}
@@ -113,7 +131,7 @@ class HScript extends Iris
 		#end
 		super(scriptThing, new IrisConfig(scriptName, false, false));
 		var customInterp:CustomInterp = new CustomInterp();
-		customInterp.parentInstance = FlxG.state;
+		customInterp.parentInstance = scriptThis != null ? scriptThis : FlxG.state;
 		customInterp.showPosOnLog = false;
 		this.interp = customInterp;
 		#if LUA_ALLOWED
@@ -125,6 +143,8 @@ class HScript extends Iris
 		}
 		#end
 		preset();
+		if(isCodenameScript || isFunkinScript)
+			set('this', scriptThis != null ? scriptThis : FlxG.state);
 		this.varsToBring = varsToBring;
 		if (!manualRun) {
 			try {
@@ -153,6 +173,7 @@ class HScript extends Iris
 		set('FlxSprite', flixel.FlxSprite);
 		set('FlxText', flixel.text.FlxText);
 		set('FlxCamera', flixel.FlxCamera);
+		set('FlxTrail', flixel.addons.effects.FlxTrail);
 		set('PsychCamera', backend.PsychCamera);
 		set('FlxTimer', flixel.util.FlxTimer);
 		set('FlxTween', flixel.tweens.FlxTween);
@@ -170,12 +191,16 @@ class HScript extends Iris
 		set('Alphabet', Alphabet);
 		set('Note', objects.Note);
 		set('CustomSubstate', CustomSubstate);
+		set('ScriptedState', states.ScriptedState);
+		set('switchToScriptedState', states.ScriptedState.switchTo);
 		#if (!flash && sys)
 		set('FlxRuntimeShader', flixel.addons.display.FlxRuntimeShader);
 		set('ErrorHandledRuntimeShader', shaders.ErrorHandledShader.ErrorHandledRuntimeShader);
 		#end
 		set('ShaderFilter', openfl.filters.ShaderFilter);
 		set('StringTools', StringTools);
+		var script:HScript = this;
+		set('disableScript', function() script.disabled = true);
 		#if flxanimate
 		set('FlxAnimate', FlxAnimate);
 		#end
@@ -336,6 +361,11 @@ class HScript extends Iris
 		#end
 		set('this', this);
 		set('game', FlxG.state);
+		set('state', FlxG.state);
+		set('stage', PlayState.instance);
+		set('boyfriend', PlayState.instance != null ? PlayState.instance.boyfriend : null);
+		set('dad', PlayState.instance != null ? PlayState.instance.dad : null);
+		set('gf', PlayState.instance != null ? PlayState.instance.gf : null);
 		set('controls', Controls.instance);
 
 		set('buildTarget', LuaUtils.getBuildTarget());

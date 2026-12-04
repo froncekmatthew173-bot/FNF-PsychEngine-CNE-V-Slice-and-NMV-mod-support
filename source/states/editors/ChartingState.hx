@@ -19,10 +19,17 @@ import haxe.Exception;
 import haxe.io.Bytes;
 
 import states.editors.content.MetaNote;
-import states.editors.content.VSlice;
+import backend.VSlice;
+import backend.VSlice.VSliceChart;
+import backend.VSlice.VSliceMetadata;
+import backend.VSlice.VSliceNote;
+import backend.VSlice.VSlicePackage;
+import backend.VSlice.PsychPackage;
 import states.editors.content.Prompt;
 import states.editors.content.*;
 
+import backend.Codename;
+import backend.Codename.CodenamePackage;
 import backend.Song;
 import backend.StageData;
 import backend.Highscore;
@@ -3886,28 +3893,153 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		tab_group.add(btn);
 
 		btnY += 20;
-		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  V-Slice to Psych...', function()
+		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  Codename to Psych...', function()
 		{
 			if(!fileDialog.completed) return;
 			upperBox.isMinimized = true;
 			upperBox.bg.visible = false;
 
-			fileDialog.open('chart.json', 'Open a V-Slice Chart file', function()
+			fileDialog.open('normal.json', 'Open a Codename Engine chart file', function()
+			{
+				var chart:Dynamic = null;
+				var chartPath:String = fileDialog.path.replace('\\', '/');
+				try
+				{
+					chart = Json.parse(fileDialog.data);
+					if(chart == null || chart.strumLines == null || chart.codenameChart != true)
+					{
+						showOutput('Error: File loaded is not a valid Codename Engine chart.', true);
+						return;
+					}
+				}
+				catch(e:Exception)
+				{
+					showOutput('Error: ${e.message}', true);
+					return;
+				}
+
+				fileDialog.open('meta.json', 'Open Codename Engine song metadata', function()
+				{
+					try
+					{
+						var metadata:Dynamic = Json.parse(fileDialog.data);
+						if(metadata == null || metadata.bpm == null)
+						{
+							showOutput('Error: File loaded is not valid Codename Engine song metadata.', true);
+							return;
+						}
+
+						var parts:Array<String> = chartPath.split('/');
+						var fileName:String = parts[parts.length - 1];
+						var extensionIndex:Int = fileName.lastIndexOf('.');
+						var difficulty:String = extensionIndex > 0 ? fileName.substring(0, extensionIndex) : fileName;
+						if(parts.length > 2 && parts[parts.length - 2].toLowerCase() == 'charts')
+						{
+							var songDirectory:String = chartPath.substring(0, chartPath.lastIndexOf('/'));
+							songDirectory = songDirectory.substring(0, songDirectory.lastIndexOf('/'));
+							var eventsPath:String = '$songDirectory/events.json';
+							if(FileSystem.exists(eventsPath))
+							{
+								var globalEvents:Dynamic = Json.parse(File.getContent(eventsPath));
+								if(globalEvents != null && globalEvents.events != null)
+								{
+									var chartEvents:Array<Dynamic> = cast Reflect.field(chart, 'events');
+									if(chartEvents == null) chartEvents = [];
+									chart.events = chartEvents.concat(cast globalEvents.events);
+								}
+							}
+						}
+						var difficulties:Array<Dynamic> = cast Reflect.field(metadata, 'difficulties');
+						if(difficulties != null)
+						{
+							var matchedDifficulty:String = null;
+							for(diff in difficulties)
+								if(Paths.formatToSongPath(Std.string(diff)) == Paths.formatToSongPath(difficulty))
+									matchedDifficulty = Std.string(diff);
+
+							if(matchedDifficulty != null) difficulty = matchedDifficulty;
+							else
+							{
+								difficulty = difficulties.length > 0 ? Std.string(difficulties[0]) : Difficulty.getDefault();
+								for(diff in difficulties)
+									if(Paths.formatToSongPath(Std.string(diff)) == Paths.formatToSongPath(Difficulty.getDefault()))
+									{
+										difficulty = Std.string(diff);
+										break;
+									}
+							}
+						}
+						difficulty = Paths.formatToSongPath(difficulty);
+						var songName:String = Reflect.field(metadata, 'displayName');
+						if(songName == null || songName.length < 1) songName = Reflect.field(metadata, 'name');
+						if(songName == null || songName.length < 1)
+						{
+							var chartMeta:Dynamic = Reflect.field(chart, 'meta');
+							songName = chartMeta != null ? Reflect.field(chartMeta, 'name') : null;
+						}
+						if(songName == null || songName.length < 1)
+						{
+							songName = extensionIndex > 0 ? fileName.substring(0, extensionIndex) : fileName;
+							if(parts.length > 2 && parts[parts.length - 2].toLowerCase() == 'charts')
+								songName = parts[parts.length - 3];
+						}
+
+						var pack:CodenamePackage = Codename.convert(chart, metadata, songName);
+						fileDialog.openDirectory('Save Converted Psych JSONs', function()
+						{
+							var path:String = fileDialog.path.replace('\\', '/');
+							if(!path.endsWith('/')) path += '/';
+
+							var diffPostfix:String = difficulty != Paths.formatToSongPath(Difficulty.getDefault()) ? '-$difficulty' : '';
+							var outputName:String = Paths.formatToSongPath(pack.song.song) + diffPostfix + '.json';
+							overwriteSavedSomething = false;
+							overwriteCheck(path + outputName, outputName, PsychJsonPrinter.print(pack.song, ['sectionNotes', 'events']), function()
+							{
+								if(pack.events != null)
+									overwriteCheck(path + 'events.json', 'events.json', PsychJsonPrinter.print(pack.events, ['events']), function()
+									{
+										if(overwriteSavedSomething)
+											showOutput('Files saved successfully to: ${fileDialog.path}!');
+									}, true);
+								else if(overwriteSavedSomething)
+									showOutput('Files saved successfully to: ${fileDialog.path}!');
+							}, true);
+						});
+					}
+					catch(e:Exception)
+					{
+						showOutput('Error: ${e.message}', true);
+						trace(e.stack);
+					}
+				});
+			});
+		}, btnWid);
+		btn.text.alignment = LEFT;
+		tab_group.add(btn);
+
+		btnY += 20;
+		var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '  V-Slice/Funkin to Psych...', function()
+		{
+			if(!fileDialog.completed) return;
+			upperBox.isMinimized = true;
+			upperBox.bg.visible = false;
+
+			fileDialog.open('chart.json', 'Open a V-Slice/Funkin chart file', function()
 			{
 				var chart:VSliceChart = cast Json.parse(fileDialog.data);
 				if(chart == null || chart.version == null || chart.notes == null || chart.scrollSpeed == null)
 				{
-					showOutput('Error: File loaded is not a valid FNF V-Slice chart.', true);
+					showOutput('Error: File loaded is not a valid V-Slice/Funkin chart.', true);
 					return;
 				}
 
-				fileDialog.open('metadata.json', 'Open a V-Slice Metadata file', function()
+				fileDialog.open('metadata.json', 'Open a V-Slice/Funkin metadata file', function()
 				{
 					var metadata:VSliceMetadata = cast Json.parse(fileDialog.data);
 					if(metadata == null || metadata.version == null || metadata.playData == null || metadata.songName == null ||
 						metadata.playData.difficulties == null || metadata.timeChanges == null || metadata.timeChanges.length < 1)
 					{
-						showOutput('Error: File loaded is not a valid FNF V-Slice metadata.', true);
+						showOutput('Error: File loaded is not valid V-Slice/Funkin metadata.', true);
 						return;
 					}
 

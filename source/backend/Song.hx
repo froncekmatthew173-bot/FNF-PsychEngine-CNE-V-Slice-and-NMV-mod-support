@@ -3,6 +3,8 @@ package backend;
 import haxe.Json;
 import lime.utils.Assets;
 
+import backend.Codename.CodenamePackage;
+import backend.VSlice;
 import objects.Note;
 
 typedef SwagSong =
@@ -121,10 +123,12 @@ class Song
 
 	public static var chartPath:String;
 	public static var loadedSongName:String;
-	public static function loadFromJson(jsonInput:String, ?folder:String):SwagSong
+	public static var loadedVariation:String = '';
+	public static function loadFromJson(jsonInput:String, ?folder:String, ?variation:String):SwagSong
 	{
 		if(folder == null) folder = jsonInput;
-		PlayState.SONG = getChart(jsonInput, folder);
+		loadedVariation = variation != null ? variation : '';
+		PlayState.SONG = getChart(jsonInput, folder, loadedVariation);
 		loadedSongName = folder;
 		chartPath = _lastPath;
 		#if windows
@@ -136,9 +140,10 @@ class Song
 	}
 
 	static var _lastPath:String;
-	public static function getChart(jsonInput:String, ?folder:String):SwagSong
+	public static function getChart(jsonInput:String, ?folder:String, ?variation:String):SwagSong
 	{
 		if(folder == null) folder = jsonInput;
+		if(variation == null) variation = loadedVariation;
 		var rawData:String = null;
 		
 		var formattedFolder:String = Paths.formatToSongPath(folder);
@@ -148,12 +153,193 @@ class Song
 		#if MODS_ALLOWED
 		if(FileSystem.exists(_lastPath))
 			rawData = File.getContent(_lastPath);
-		else
-		#end
+		else if(Assets.exists(_lastPath))
 			rawData = Assets.getText(_lastPath);
+		#else
+			rawData = Assets.getText(_lastPath);
+		#end
+
+		#if MODS_ALLOWED
+		if(rawData == null)
+		{
+			var codenamePack:CodenamePackage = getCodenameSong(formattedSong, formattedFolder);
+			if(codenamePack != null)
+			{
+				if(formattedSong == 'events')
+					return codenamePack.events != null ? cast codenamePack.events : null;
+				return codenamePack.song;
+			}
+
+			var funkinPack:VSlice.PsychPackage = getFunkinSong(formattedSong, formattedFolder, variation);
+			if(funkinPack != null)
+			{
+				if(formattedSong == 'events')
+					return funkinPack.events != null ? cast funkinPack.events : null;
+
+				var requestedDifficulty:String = formattedSong == formattedFolder ? Paths.formatToSongPath(Difficulty.getDefault()) :
+					formattedSong.substr(formattedFolder.length + 1);
+				var fallbackDifficulty:String = null;
+				for(difficulty in funkinPack.difficulties.keys())
+				{
+					if(Paths.formatToSongPath(difficulty) == requestedDifficulty)
+					{
+						var song:SwagSong = funkinPack.difficulties.get(difficulty);
+						song.song = formattedFolder;
+						return song;
+					}
+					if(Paths.formatToSongPath(difficulty) == Paths.formatToSongPath(Difficulty.getDefault()))
+						fallbackDifficulty = difficulty;
+					else if(fallbackDifficulty == null)
+						fallbackDifficulty = difficulty;
+				}
+				if(fallbackDifficulty != null)
+				{
+					var song:SwagSong = funkinPack.difficulties.get(fallbackDifficulty);
+					song.song = formattedFolder;
+					return song;
+				}
+			}
+		}
+		#end
 
 		return rawData != null ? parseJSON(rawData, jsonInput) : null;
 	}
+
+	#if MODS_ALLOWED
+	static function getCodenameSong(formattedSong:String, formattedFolder:String):CodenamePackage
+	{
+		var modNames:Array<String> = [];
+		if(Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0)
+			modNames.push(Mods.currentModDirectory);
+		for(mod in Mods.parseList().enabled)
+			if(!modNames.contains(mod)) modNames.push(mod);
+
+		for(mod in modNames)
+		{
+			var songsPath:String = Paths.mods('$mod/assets/songs');
+			if(!FileSystem.exists(songsPath) || !FileSystem.isDirectory(songsPath))
+				continue;
+
+			var songFolders:Array<String> = FileSystem.readDirectory(songsPath);
+			for(songFolder in songFolders)
+			{
+				var songPath:String = haxe.io.Path.join([songsPath, songFolder]);
+				if(!FileSystem.isDirectory(songPath)) continue;
+
+				var metadataPath:String = haxe.io.Path.join([songPath, 'meta.json']);
+				if(!FileSystem.exists(metadataPath)) continue;
+				var metadata:Dynamic = Json.parse(File.getContent(metadataPath));
+				if(metadata == null || metadata.bpm == null) continue;
+				var displayName:String = Reflect.field(metadata, 'displayName');
+				if(Paths.formatToSongPath(songFolder) != formattedFolder &&
+					(displayName == null || Paths.formatToSongPath(displayName) != formattedFolder))
+					continue;
+
+				var difficultySuffix:String = '';
+				if(formattedSong != 'events' && formattedSong != formattedFolder &&
+					formattedSong.startsWith(formattedFolder + '-'))
+					difficultySuffix = formattedSong.substr(formattedFolder.length + 1);
+
+				var difficulties:Array<Dynamic> = cast Reflect.field(metadata, 'difficulties');
+				var difficulty:String = difficultySuffix.length > 0 ? difficultySuffix : Paths.formatToSongPath(Difficulty.getDefault());
+				if(difficulties != null && difficulties.length > 0)
+				{
+					var selectedDifficulty:String = null;
+					for(value in difficulties)
+						if(Paths.formatToSongPath(Std.string(value)) == difficulty)
+							selectedDifficulty = Std.string(value);
+
+					if(selectedDifficulty == null)
+					{
+						selectedDifficulty = Std.string(difficulties[0]);
+						for(value in difficulties)
+							if(Paths.formatToSongPath(Std.string(value)) == Paths.formatToSongPath(Difficulty.getDefault()))
+								selectedDifficulty = Std.string(value);
+					}
+					difficulty = selectedDifficulty;
+				}
+
+				var chartPath:String = haxe.io.Path.join([songPath, 'charts', '${Paths.formatToSongPath(difficulty)}.json']);
+				if(!FileSystem.exists(chartPath)) continue;
+
+				var chart:Dynamic = Json.parse(File.getContent(chartPath));
+				var eventsPath:String = haxe.io.Path.join([songPath, 'events.json']);
+				if(FileSystem.exists(eventsPath))
+				{
+					var globalEvents:Dynamic = Json.parse(File.getContent(eventsPath));
+					if(globalEvents != null && globalEvents.events != null)
+					{
+						var chartEvents:Array<Dynamic> = cast Reflect.field(chart, 'events');
+						if(chartEvents == null) chartEvents = [];
+						chart.events = chartEvents.concat(cast globalEvents.events);
+					}
+				}
+
+				var songName:String = displayName;
+				if(songName == null || songName.length < 1) songName = songFolder;
+				var pack:CodenamePackage = Codename.convert(chart, metadata, songName);
+				pack.song.song = songFolder;
+				_lastPath = formattedSong == 'events' ? eventsPath : chartPath;
+				return pack;
+			}
+		}
+		return null;
+	}
+
+	static function getFunkinSong(formattedSong:String, formattedFolder:String, variation:String):VSlice.PsychPackage
+	{
+		var modNames:Array<String> = [];
+		if(Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0)
+			modNames.push(Mods.currentModDirectory);
+		for(mod in Mods.parseList().enabled)
+			if(!modNames.contains(mod)) modNames.push(mod);
+
+		for(mod in modNames)
+		{
+			var variationSuffix:String = variation != null && variation.length > 0 ? '-$variation' : '';
+			var songRoots:Array<String> = [
+				Paths.mods('$mod/data/songs'),
+				Paths.mods('$mod/assets/data/songs')
+			];
+			for(root in songRoots)
+			{
+				if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) continue;
+				for(songFolder in FileSystem.readDirectory(root))
+				{
+					var songId:String = Paths.formatToSongPath(songFolder);
+					if(songId != formattedFolder) continue;
+
+					var songPath:String = haxe.io.Path.join([root, songFolder]);
+					var metadataPath:String = haxe.io.Path.join([songPath, '$songFolder-metadata$variationSuffix.json']);
+					var chartPath:String = haxe.io.Path.join([songPath, '$songFolder-chart$variationSuffix.json']);
+					if(!FileSystem.exists(metadataPath) || !FileSystem.exists(chartPath)) continue;
+
+					var metadata:VSlice.VSliceMetadata = cast Json.parse(File.getContent(metadataPath));
+					var chart:VSlice.VSliceChart = cast Json.parse(File.getContent(chartPath));
+					if(metadata == null || metadata.playData == null || metadata.timeChanges == null ||
+						metadata.playData.difficulties == null || metadata.playData.difficulties.length < 1 ||
+						metadata.timeChanges.length < 1 || chart == null || chart.notes == null || chart.scrollSpeed == null)
+						continue;
+
+					if(chart.events == null) chart.events = [];
+					if(metadata.playData.characters == null)
+						metadata.playData.characters = {player: 'bf', girlfriend: 'gf', opponent: 'dad'};
+					if(metadata.playData.stage == null) metadata.playData.stage = 'mainStage';
+					_lastPath = chartPath;
+					var pack:VSlice.PsychPackage = VSlice.convertToPsych(chart, metadata);
+					for(difficulty in pack.difficulties.keys())
+					{
+						var converted:SwagSong = pack.difficulties.get(difficulty);
+						Reflect.setField(converted, 'artist', metadata.artist);
+						Reflect.setField(converted, 'charter', metadata.charter);
+					}
+					return pack;
+				}
+			}
+		}
+		return null;
+	}
+	#end
 
 	public static function parseJSON(rawData:String, ?nameForError:String = null, ?convertTo:String = 'psych_v1'):SwagSong
 	{

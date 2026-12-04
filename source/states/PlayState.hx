@@ -376,7 +376,7 @@ class PlayState extends MusicBeatState
 		dadGroup = new FlxSpriteGroup(DAD_X, DAD_Y);
 		gfGroup = new FlxSpriteGroup(GF_X, GF_Y);
 
-		switch (curStage)
+		if(stageData.nativeStage != true) switch (curStage)
 		{
 			case 'stage': new StageWeek1(); 			//Week 1
 			case 'spooky': new Spooky();				//Week 2
@@ -402,16 +402,19 @@ class PlayState extends MusicBeatState
 		{
 			if(SONG.gfVersion == null || SONG.gfVersion.length < 1) SONG.gfVersion = 'gf'; //Fix for the Chart Editor
 			gf = new Character(0, 0, SONG.gfVersion);
+			applyStageCharacterScale(gf, stageData.girlfriend_scale);
 			startCharacterPos(gf);
 			gfGroup.scrollFactor.set(0.95, 0.95);
 			gfGroup.add(gf);
 		}
 
 		dad = new Character(0, 0, SONG.player2);
+		applyStageCharacterScale(dad, stageData.opponent_scale);
 		startCharacterPos(dad, true);
 		dadGroup.add(dad);
 
 		boyfriend = new Character(0, 0, SONG.player1, true);
+		applyStageCharacterScale(boyfriend, stageData.boyfriend_scale);
 		startCharacterPos(boyfriend);
 		boyfriendGroup.add(boyfriend);
 		
@@ -432,6 +435,19 @@ class PlayState extends MusicBeatState
 		#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
 		// "SCRIPTS FOLDER" SCRIPTS
 		for (folder in Mods.directoriesWithFile(Paths.getSharedPath(), 'scripts/'))
+			for (file in FileSystem.readDirectory(folder))
+			{
+				#if LUA_ALLOWED
+				if(file.toLowerCase().endsWith('.lua'))
+					new FunkinLua(folder + file);
+				#end
+
+				#if HSCRIPT_ALLOWED
+				if(file.toLowerCase().endsWith('.hx'))
+					initHScript(folder + file);
+				#end
+			}
+		for (folder in Mods.directoriesWithFile(Paths.getSharedPath(), 'data/songs/$songName/scripts/'))
 			for (file in FileSystem.readDirectory(folder))
 			{
 				#if LUA_ALLOWED
@@ -465,9 +481,9 @@ class PlayState extends MusicBeatState
 		#if HSCRIPT_ALLOWED startHScriptsNamed('stages/' + curStage + '.hx'); #end
 
 		// CHARACTER SCRIPTS
-		if(gf != null) startCharacterScripts(gf.curCharacter);
-		startCharacterScripts(dad.curCharacter);
-		startCharacterScripts(boyfriend.curCharacter);
+		if(gf != null) startCharacterScripts(gf.curCharacter, gf);
+		startCharacterScripts(dad.curCharacter, dad);
+		startCharacterScripts(boyfriend.curCharacter, boyfriend);
 		#end
 
 		uiGroup = new FlxSpriteGroup();
@@ -720,7 +736,7 @@ class PlayState extends MusicBeatState
 					boyfriendGroup.add(newBoyfriend);
 					startCharacterPos(newBoyfriend);
 					newBoyfriend.alpha = 0.00001;
-					startCharacterScripts(newBoyfriend.curCharacter);
+					startCharacterScripts(newBoyfriend.curCharacter, newBoyfriend);
 				}
 
 			case 1:
@@ -730,7 +746,7 @@ class PlayState extends MusicBeatState
 					dadGroup.add(newDad);
 					startCharacterPos(newDad, true);
 					newDad.alpha = 0.00001;
-					startCharacterScripts(newDad.curCharacter);
+					startCharacterScripts(newDad.curCharacter, newDad);
 				}
 
 			case 2:
@@ -741,12 +757,12 @@ class PlayState extends MusicBeatState
 					gfGroup.add(newGf);
 					startCharacterPos(newGf);
 					newGf.alpha = 0.00001;
-					startCharacterScripts(newGf.curCharacter);
+					startCharacterScripts(newGf.curCharacter, newGf);
 				}
 		}
 	}
 
-	function startCharacterScripts(name:String)
+	function startCharacterScripts(name:String, ?character:Character)
 	{
 		// Lua
 		#if LUA_ALLOWED
@@ -808,13 +824,25 @@ class PlayState extends MusicBeatState
 			if(Iris.instances.exists(scriptFile))
 				doPush = false;
 
-			if(doPush) initHScript(scriptFile);
+			#if MODS_ALLOWED
+			var scriptThis:Dynamic = (Paths.isCodenameScript(scriptFile) || Paths.isFunkinScript(scriptFile)) ? character : null;
+			#else
+			var scriptThis:Dynamic = null;
+			#end
+			if(doPush) initHScript(scriptFile, scriptThis);
 		}
 		#end
 	}
 
 	public function getLuaObject(tag:String):Dynamic
 		return variables.get(tag);
+
+	function applyStageCharacterScale(char:Character, stageScale:Null<Float>):Void
+	{
+		if(char == null || stageScale == null) return;
+		char.scale.set(char.scale.x * stageScale, char.scale.y * stageScale);
+		char.updateHitbox();
+	}
 
 	function startCharacterPos(char:Character, ?gfCheck:Bool = false) {
 		if(gfCheck && char.curCharacter.startsWith('gf')) { //IF DAD IS GIRLFRIEND, HE GOES TO HER POSITION
@@ -3329,13 +3357,24 @@ class PlayState extends MusicBeatState
 		return false;
 	}
 
-	public function initHScript(file:String)
+	public function initHScript(file:String, ?scriptThis:Dynamic)
 	{
 		var newScript:HScript = null;
 		try
 		{
-			newScript = new HScript(null, file);
-			if (newScript.exists('onCreate')) newScript.call('onCreate');
+			newScript = new HScript(null, file, null, false, scriptThis);
+			if(newScript.isCodenameScript || newScript.isFunkinScript)
+			{
+				for (key => value in variables)
+					newScript.set(key, value);
+				newScript.set('boyfriend', boyfriend);
+				newScript.set('dad', dad);
+				newScript.set('gf', gf);
+				newScript.set('curBeatFloat', curDecBeat);
+				newScript.set('curBeat', curBeat);
+				if(newScript.exists('create')) newScript.call('create');
+			}
+			else if (newScript.exists('onCreate')) newScript.call('onCreate');
 			trace('initialized hscript interp successfully: $file');
 			hscriptArray.push(newScript);
 		}
@@ -3415,10 +3454,38 @@ class PlayState extends MusicBeatState
 		for(script in hscriptArray)
 		{
 			@:privateAccess
-			if(script == null || !script.exists(funcToCall) || exclusions.contains(script.origin))
+			if(script == null || script.disabled || exclusions.contains(script.origin))
 				continue;
 
-			var callValue = script.call(funcToCall, args);
+			var scriptFunction:String = funcToCall;
+			var scriptArgs:Array<Dynamic> = args;
+			if(script.isCodenameScript || script.isFunkinScript)
+			{
+				scriptFunction = switch(funcToCall)
+				{
+					case 'onCreate': 'create';
+					case 'onCreatePost': 'postCreate';
+					case 'onUpdate': 'update';
+					case 'onUpdatePost': 'postUpdate';
+					case 'onBeatHit': 'beatHit';
+					case 'onStepHit': 'stepHit';
+					case 'onSectionHit': 'sectionHit';
+					case 'onSongStart': 'songStart';
+					case 'onDestroy': 'destroy';
+					case 'onEvent': 'eventCalled';
+					default: funcToCall;
+				};
+				if(funcToCall == 'onCreatePost' && !script.exists(scriptFunction) && script.exists('createPost'))
+					scriptFunction = 'createPost';
+				if(funcToCall == 'onUpdatePost' && !script.exists(scriptFunction) && script.exists('updatePost'))
+					scriptFunction = 'updatePost';
+				if(funcToCall == 'onBeatHit') scriptArgs = [curBeat];
+				else if(funcToCall == 'onSectionHit') scriptArgs = [curSection];
+			}
+			if(!script.exists(scriptFunction))
+				continue;
+
+			var callValue = script.call(scriptFunction, scriptArgs);
 			if(callValue != null)
 			{
 				var myValue:Dynamic = callValue.returnValue;
@@ -3442,6 +3509,8 @@ class PlayState extends MusicBeatState
 		if(exclusions == null) exclusions = [];
 		setOnLuas(variable, arg, exclusions);
 		setOnHScript(variable, arg, exclusions);
+		if(variable == 'curDecBeat')
+			setOnHScript('curBeatFloat', arg, exclusions);
 	}
 
 	public function setOnLuas(variable:String, arg:Dynamic, exclusions:Array<String> = null) {

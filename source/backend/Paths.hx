@@ -309,11 +309,12 @@ class Paths
 			if(parentFolder == 'songs') modKey = 'songs/$key';
 
 			for(mod in Mods.getGlobalMods())
-				if (FileSystem.exists(mods('$mod/$modKey')))
-					return true;
+				for(path in modPathCandidates(mod, modKey))
+					if(FileSystem.exists(path)) return true;
 
-			if (FileSystem.exists(mods(Mods.currentModDirectory + '/' + modKey)) || FileSystem.exists(mods(modKey)))
-				return true;
+			for(path in modPathCandidates(Mods.currentModDirectory, modKey))
+				if(FileSystem.exists(path)) return true;
+			if(FileSystem.exists(mods(modKey))) return true;
 		}
 		#end
 		return (OpenFlAssets.exists(getPath(key, type, parentFolder, false)));
@@ -475,18 +476,155 @@ class Paths
 	{
 		if(Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0)
 		{
-			var fileToCheck:String = mods(Mods.currentModDirectory + '/' + key);
-			if(FileSystem.exists(fileToCheck))
-				return fileToCheck;
+			for(fileToCheck in modPathCandidates(Mods.currentModDirectory, key))
+				if(FileSystem.exists(fileToCheck))
+					return fileToCheck;
 		}
 
 		for(mod in Mods.getGlobalMods())
 		{
-			var fileToCheck:String = mods(mod + '/' + key);
-			if(FileSystem.exists(fileToCheck))
-				return fileToCheck;
+			for(fileToCheck in modPathCandidates(mod, key))
+				if(FileSystem.exists(fileToCheck))
+					return fileToCheck;
 		}
 		return 'mods/' + key;
+	}
+
+	static public function modPathCandidates(mod:String, key:String):Array<String>
+	{
+		var paths:Array<String> = [mods(mod + '/' + key)];
+		var normalized:String = key;
+		while(normalized.startsWith('/')) normalized = normalized.substr(1);
+
+		var codenamePath:String = null;
+		if(normalized.startsWith('images/') || normalized.startsWith('shaders/') ||
+			normalized.startsWith('sounds/') || normalized.startsWith('music/') ||
+			normalized.startsWith('videos/') || normalized.startsWith('fonts/'))
+			codenamePath = 'assets/' + normalized;
+		else if(normalized.startsWith('songs/'))
+		{
+			var songFile:String = normalized.substr('songs/'.length);
+			var songAssetPath:String = codenameSongAssetPath(mod, songFile);
+			if(songAssetPath != null && !paths.contains(songAssetPath)) paths.push(songAssetPath);
+			var songPieces:Array<String> = songFile.split('/');
+			if(songPieces.length > 1)
+			{
+				var musicPath:String = mods(mod + '/music/' + songPieces[0] + '/' + songPieces.slice(1).join('/'));
+				if(!paths.contains(musicPath)) paths.push(musicPath);
+				var assetMusicPath:String = mods(mod + '/assets/music/' + songPieces[0] + '/' + songPieces.slice(1).join('/'));
+				if(!paths.contains(assetMusicPath)) paths.push(assetMusicPath);
+			}
+			codenamePath = 'assets/' + normalized;
+		}
+		else if(normalized.startsWith('stages/'))
+		{
+			var funkinStagePath:String = mods(mod + '/data/' + normalized);
+			if(!paths.contains(funkinStagePath)) paths.push(funkinStagePath);
+			codenamePath = 'assets/data/' + normalized;
+		}
+		else if(normalized.startsWith('characters/'))
+		{
+			var funkinCharacterPath:String = mods(mod + '/data/' + normalized);
+			if(!paths.contains(funkinCharacterPath)) paths.push(funkinCharacterPath);
+			codenamePath = 'assets/data/' + normalized;
+		}
+		else if(normalized.startsWith('scripts/'))
+		{
+			var funkinScriptPath:String = mods(mod + '/data/' + normalized);
+			if(!paths.contains(funkinScriptPath)) paths.push(funkinScriptPath);
+			var codenameScriptPath:String = mods(mod + '/assets/' + normalized);
+			if(!paths.contains(codenameScriptPath)) paths.push(codenameScriptPath);
+			codenamePath = 'assets/data/' + normalized;
+		}
+		else if(normalized.startsWith('weeks/'))
+			codenamePath = 'assets/data/' + normalized;
+		else if(normalized.startsWith('custom_events/'))
+			codenamePath = 'assets/data/events/' + normalized.substr('custom_events/'.length);
+		else if(normalized.startsWith('custom_notetypes/'))
+			codenamePath = 'assets/data/notes/' + normalized.substr('custom_notetypes/'.length);
+		else if(normalized.startsWith('data/'))
+		{
+			var songFolder:String = normalized.substr('data/'.length);
+			if(normalized.startsWith('data/songs/') && songFolder.endsWith('/'))
+			{
+				var funkinScriptPath:String = mods(mod + '/assets/' + normalized);
+				if(!paths.contains(funkinScriptPath)) paths.push(funkinScriptPath);
+				var songScriptPath:String = codenameSongAssetPath(mod, songFolder.substr(0, songFolder.length - 1) + '/scripts/');
+				if(songScriptPath != null && !paths.contains(songScriptPath)) paths.push(songScriptPath);
+			}
+			else if(normalized.startsWith('data/scripts/') || normalized.startsWith('data/stages/') ||
+				normalized.startsWith('data/characters/'))
+				codenamePath = 'assets/' + normalized;
+			else if(songFolder.endsWith('/'))
+			{
+				var songScriptPath:String = codenameSongAssetPath(mod, songFolder.substr(0, songFolder.length - 1) + '/scripts/');
+				if(songScriptPath != null && !paths.contains(songScriptPath)) paths.push(songScriptPath);
+			}
+			else
+				codenamePath = 'assets/' + normalized;
+		}
+
+		if(codenamePath != null)
+		{
+			var path:String = mods(mod + '/' + codenamePath);
+			if(!paths.contains(path)) paths.push(path);
+		}
+		return paths;
+	}
+
+	static function codenameSongAssetPath(mod:String, relative:String):String
+	{
+		var root:String = mods(mod + '/assets/songs');
+		if(!FileSystem.exists(root) || !FileSystem.isDirectory(root)) return null;
+
+		var pieces:Array<String> = relative.split('/');
+		if(pieces.length < 1) return null;
+		for(folder in FileSystem.readDirectory(root))
+		{
+			if(formatToSongPath(folder) != formatToSongPath(pieces[0])) continue;
+			pieces[0] = folder;
+			return mods(mod + '/assets/songs/' + pieces.join('/'));
+		}
+		return null;
+	}
+
+	static public function isCodenameScript(path:String):Bool
+	{
+		if(path == null) return false;
+		var normalized:String = path.replace('\\', '/');
+		var assetsIndex:Int = normalized.indexOf('/assets/');
+		if(assetsIndex >= 0)
+		{
+			var modRoot:String = normalized.substr(0, assetsIndex);
+			if(FileSystem.exists(modRoot + '/assets/songs')) return true;
+		}
+		var dataIndex:Int = normalized.indexOf('/data/');
+		if(dataIndex >= 0)
+		{
+			var modRoot:String = normalized.substr(0, dataIndex);
+			return FileSystem.exists(modRoot + '/assets/songs');
+		}
+		return false;
+	}
+
+	static public function isFunkinScript(path:String):Bool
+	{
+		if(path == null) return false;
+		var normalized:String = path.replace('\\', '/');
+		var assetsIndex:Int = normalized.indexOf('/assets/');
+		if(assetsIndex >= 0)
+		{
+			var modRoot:String = normalized.substr(0, assetsIndex);
+			if(FileSystem.exists(modRoot + '/data/songs') || FileSystem.exists(modRoot + '/assets/data/songs'))
+				return true;
+		}
+		var dataIndex:Int = normalized.indexOf('/data/');
+		if(dataIndex >= 0)
+		{
+			var modRoot:String = normalized.substr(0, dataIndex);
+			return FileSystem.exists(modRoot + '/data/songs') || FileSystem.exists(modRoot + '/assets/data/songs');
+		}
+		return false;
 	}
 	#end
 
