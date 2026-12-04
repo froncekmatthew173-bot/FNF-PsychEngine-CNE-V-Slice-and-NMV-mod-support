@@ -2,7 +2,6 @@
 // - flixel.graphics.tile.FlxGraphicsShader (base shader class, Haxe equivalent of flixel_graphics_tile_FlxGraphicsShader)
 // - flixel.FlxSprite (base sprite class, Haxe equivalent of flixel_FlxSprite)
 // - GoldenQuality (class with static potatoMode and savedSuperLow flags)
-// - GoldenStageDepth (class with static draw(sprite) function returning Bool)
 
 import flixel.FlxSprite;
 import flixel.graphics.tile.FlxGraphicsShader;
@@ -41,9 +40,6 @@ class GoldenWavySprite extends FlxSprite {
 	}
 
 	override public function draw():Void {
-		if (GoldenStageDepth.draw(this)) {
-			return;
-		}
 		if (this.frame != null) {
 			var uv = this.frame.uv;
 			var values = this.waveShader.frameUv.value;

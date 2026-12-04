@@ -2,7 +2,9 @@ package;
 
 import flixel.FlxG;
 import openfl.Lib;
+#if js
 import js.Browser;
+#end
 
 class GoldenQuality {
 
@@ -26,6 +28,7 @@ class GoldenQuality {
 		}
 		savedSuperLow = FlxG.save.data.superLowQuality == true;
 		potatoMode = FlxG.save.data.potatoMode == true || FlxG.save.data.potatoSprites == true;
+		#if js
 		var modeChoice:Dynamic = Reflect.field(Browser.window, "goldenPotatoMode");
 		if (modeChoice != null) {
 			potatoMode = modeChoice == true;
@@ -39,9 +42,11 @@ class GoldenQuality {
 				haxe.NativeStackTrace.lastError = e;
 			}
 		}
+		#end
 		FlxG.save.data.potatoMode = potatoMode;
 		Reflect.deleteField(FlxG.save.data, "potatoSprites");
 		depthBackgrounds = FlxG.save.data.depthBackgrounds == true;
+		#if js
 		var depthChoice:Dynamic = Reflect.field(Browser.window, "goldenDepthBackgrounds");
 		if (depthChoice != null) {
 			depthBackgrounds = depthChoice == true;
@@ -55,6 +60,7 @@ class GoldenQuality {
 				haxe.NativeStackTrace.lastError = e;
 			}
 		}
+		#end
 		FlxG.save.data.depthBackgrounds = depthBackgrounds;
 		apply();
 	}
@@ -70,12 +76,14 @@ class GoldenQuality {
 		potatoMode = !potatoMode;
 		FlxG.save.data.potatoMode = potatoMode;
 		FlxG.save.flush();
+		#if js
 		Reflect.setField(Browser.window, "goldenPotatoMode", potatoMode);
 		try {
 			Browser.window.localStorage.setItem("goldenApple.potatoMode", Std.string(potatoMode));
 		} catch (e:Dynamic) {
 			haxe.NativeStackTrace.lastError = e;
 		}
+		#end
 		apply();
 	}
 
@@ -83,16 +91,20 @@ class GoldenQuality {
 		depthBackgrounds = !depthBackgrounds;
 		FlxG.save.data.depthBackgrounds = depthBackgrounds;
 		FlxG.save.flush();
+		#if js
 		Reflect.setField(Browser.window, "goldenDepthBackgrounds", depthBackgrounds);
 		try {
 			Browser.window.localStorage.setItem("goldenApple.depthBackgrounds", Std.string(depthBackgrounds));
 		} catch (e:Dynamic) {
 			haxe.NativeStackTrace.lastError = e;
 		}
+		#end
 	}
 
 	public static function apply():Void {
+		#if js
 		Browser.document.body.classList.toggle("potato-mode", potatoMode);
+		#end
 		GoldenPotatoMode.apply();
 		if (Lib.current.stage != null) {
 			var tmp:Bool = potatoMode || savedSuperLow;

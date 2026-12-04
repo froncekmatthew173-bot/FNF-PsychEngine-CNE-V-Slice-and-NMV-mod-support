@@ -2,7 +2,7 @@ package;
 
 import flixel.FlxBasic;
 import flixel.FlxCamera;
-import flixel.group.FlxTypedGroup;
+import flixel.group.FlxGroup.FlxTypedGroup;
 
 class GoldenDepthGroup extends FlxTypedGroup<FlxBasic> {
 
@@ -20,7 +20,7 @@ class GoldenDepthGroup extends FlxTypedGroup<FlxBasic> {
 		while (_g < _g1.length) {
 			var sprite = _g1[_g];
 			++_g;
-			if (sprite != null && sprite.exists && sprite.active && (Std.isOfType(sprite, Character) || Std.isOfType(sprite, GoldenOCActor))) {
+			if (sprite != null && sprite.exists && sprite.active && Std.isOfType(sprite, Character)) {
 				sprite.update(elapsed);
 			}
 		}
@@ -37,9 +37,7 @@ class GoldenDepthGroup extends FlxTypedGroup<FlxBasic> {
 			var sprite = _g1[_g];
 			++_g;
 			if (sprite != null && sprite.exists && sprite.visible) {
-				if (!GoldenStageDepth.draw(sprite)) {
-					sprite.draw();
-				}
+				sprite.draw();
 			}
 		}
 		FlxCamera._defaultCameras = previous;

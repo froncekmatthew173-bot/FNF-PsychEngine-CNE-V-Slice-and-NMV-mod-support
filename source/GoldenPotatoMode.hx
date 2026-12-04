@@ -4,10 +4,9 @@ import flixel.FlxG;
 import flixel.FlxCamera;
 import flixel.FlxSprite;
 import flixel.FlxState;
-import flixel.group.FlxTypedGroup;
+import flixel.group.FlxGroup.FlxTypedGroup;
 import PlayState;
 import GoldenQuality;
-import GoldenMenuRGBShader;
 
 class GoldenPotatoMode {
 	static var installed:Bool = false;
@@ -143,7 +142,7 @@ class GoldenPotatoMode {
 		if (Std.isOfType(object, FlxSprite)) {
 			var sprite:FlxSprite = object;
 			sprite.antialiasing = false;
-			if (sprite.graphic != null && sprite.graphic.assetsKey != null && !Std.isOfType(sprite.shader, GoldenMenuRGBShader)) {
+			if (sprite.graphic != null && sprite.graphic.assetsKey != null) {
 				sprite.shader = null;
 			}
 		}

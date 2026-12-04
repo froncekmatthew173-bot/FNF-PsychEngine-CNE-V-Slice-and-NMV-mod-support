@@ -1,6 +1,7 @@
 package states.stages;
 
 import states.stages.objects.*;
+import GoldenWavyShader.GoldenWavySprite;
 
 import flixel.FlxG;
 import flixel.FlxSprite;
@@ -19,7 +20,7 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 	public var frontShader:GoldenTubeShader;
 
 	public function new() {
-		super();
+		super(0);
 		this.disruptor = new GoldenWavySprite(-600, -200);
 		this.disruptor.loadGraphic(Paths.getPath("images/" + "golden/inspicable/disruptor" + ".png", "IMAGE"));
 		this.disruptor.waveShader.uSpeed.value = [1.45];
