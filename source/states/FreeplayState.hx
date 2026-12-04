@@ -249,7 +249,7 @@ class FreeplayState extends MusicBeatState
 						song.folder = mod;
 						song.songId = songFolder;
 						song.codenameDifficulties = available;
-						if(!songs.exists((existing) -> existing.folder == mod && existing.songId == songFolder))
+						if(!Lambda.exists(songs, (existing:SongMetadata) -> existing.folder == mod && existing.songId == songFolder))
 							songs.push(song);
 					}
 					catch(e:Dynamic)
@@ -323,7 +323,7 @@ class FreeplayState extends MusicBeatState
 							song.songId = songFolder;
 							song.variation = variation;
 							song.codenameDifficulties = difficulties;
-							if(!songs.exists((existing) -> existing.folder == mod && existing.songId == songFolder &&
+							if(!Lambda.exists(songs, (existing:SongMetadata) -> existing.folder == mod && existing.songId == songFolder &&
 								existing.variation == variation))
 								songs.push(song);
 						}
