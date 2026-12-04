@@ -1,7 +1,7 @@
 package states.stages;
 
 import states.stages.objects.*;
-import GoldenWavyShader.GoldenWavySprite;
+import GoldenWavySprite;
 
 import flixel.FlxG;
 import flixel.FlxSprite;
@@ -82,7 +82,10 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		while (_g < _g1.length) {
 			var s = _g1[_g];
 			++_g;
-			s.antialiasing = false;
+			if (Std.isOfType(s, FlxSprite)) {
+				var sprite:FlxSprite = cast s;
+				sprite.antialiasing = false;
+			}
 		}
 		this.sync(0);
 	}

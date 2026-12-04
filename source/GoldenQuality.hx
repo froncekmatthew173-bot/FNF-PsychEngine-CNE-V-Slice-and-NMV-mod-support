@@ -2,6 +2,7 @@ package;
 
 import flixel.FlxG;
 import openfl.Lib;
+import openfl.display.StageQuality;
 #if js
 import js.Browser;
 #end
@@ -108,7 +109,7 @@ class GoldenQuality {
 		GoldenPotatoMode.apply();
 		if (Lib.current.stage != null) {
 			var tmp:Bool = potatoMode || savedSuperLow;
-			Lib.current.stage.quality = tmp ? 2 : 0;
+			Lib.current.stage.quality = tmp ? StageQuality.LOW : StageQuality.BEST;
 		}
 		if ((potatoMode || savedSuperLow) && FlxG.cameras != null) {
 			for (camera in FlxG.cameras.list) {
