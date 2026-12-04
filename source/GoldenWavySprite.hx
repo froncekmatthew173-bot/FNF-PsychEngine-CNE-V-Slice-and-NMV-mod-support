@@ -64,6 +64,12 @@ class GoldenWavyShader extends FlxGraphicsShader {
 		}
 		__isGenerated = true;
 		__initGL();
+		if (iTime != null) iTime.value = [0];
+		if (uSpeed != null) uSpeed.value = [1];
+		if (uFrequency != null) uFrequency.value = [1];
+		if (uWaveAmplitude != null) uWaveAmplitude.value = [0];
+		if (frameUv != null) frameUv.value = [0, 0, 1, 1];
+		if (wrap != null) wrap.value = [false];
 	}
 }
 
@@ -81,7 +87,7 @@ class GoldenWavySprite extends FlxSprite {
 	}
 
 	override public function draw():Void {
-		if (this.frame != null) {
+		if (this.frame != null && this.waveShader.frameUv != null) {
 			var uv = this.frame.uv;
 			var values = this.waveShader.frameUv.value;
 			values[0] = uv.x;
@@ -123,7 +129,7 @@ class GoldenWavySprite extends FlxSprite {
 
 	override public function update(elapsed:Float):Void {
 		super.update(elapsed);
-		if (!(GoldenQuality.potatoMode || GoldenQuality.savedSuperLow)) {
+		if (!(GoldenQuality.potatoMode || GoldenQuality.savedSuperLow) && this.waveShader.iTime != null) {
 			this.waveShader.iTime.value[0] += elapsed;
 		}
 	}
