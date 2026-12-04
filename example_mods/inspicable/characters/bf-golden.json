@@ -1,0 +1,24 @@
+{
+	"name": "bf-golden",
+	"animations": [
+		{ "anim": "idle", "name": "idle", "fps": 24, "loop": true, "indices": [], "offsets": [-5, 0] },
+		{ "anim": "singLEFT", "name": "singLEFT", "fps": 24, "loop": false, "indices": [], "offsets": [5, -6] },
+		{ "anim": "singDOWN", "name": "singDOWN", "fps": 24, "loop": false, "indices": [], "offsets": [-20, -51] },
+		{ "anim": "singUP", "name": "singUP", "fps": 24, "loop": false, "indices": [], "offsets": [-46, 27] },
+		{ "anim": "singRIGHT", "name": "singRIGHT", "fps": 24, "loop": false, "indices": [], "offsets": [-48, -7] },
+		{ "anim": "singLEFTmiss", "name": "singLEFTmiss", "fps": 24, "loop": false, "indices": [], "offsets": [7, 19] },
+		{ "anim": "singDOWNmiss", "name": "singDOWNmiss", "fps": 24, "loop": false, "indices": [], "offsets": [-15, -19] },
+		{ "anim": "singUPmiss", "name": "singUPmiss", "fps": 24, "loop": false, "indices": [], "offsets": [-46, 27] },
+		{ "anim": "singRIGHTmiss", "name": "singRIGHTmiss", "fps": 24, "loop": false, "indices": [], "offsets": [-44, 22] },
+		{ "anim": "hey", "name": "hey", "fps": 24, "loop": false, "indices": [], "offsets": [-3, 5] }
+	],
+	"image": "characters/bf",
+	"scale": 0.93,
+	"position": [0, 0],
+	"sing_duration": 4,
+	"healthicon": "bf",
+	"flip_x": true,
+	"no_antialiasing": false,
+	"camera_position": [0, 0],
+	"healthbar_colors": [49, 176, 209]
+}

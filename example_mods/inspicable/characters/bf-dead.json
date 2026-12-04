@@ -1,0 +1,15 @@
+{
+	"name": "bf-dead",
+	"animations": [
+		{ "anim": "death", "name": "death", "fps": 24, "loop": false, "indices": [], "offsets": [0, 0] },
+		{ "anim": "deathloop", "name": "deathloop", "fps": 24, "loop": true, "indices": [], "offsets": [0, 0] }
+	],
+	"image": "characters/bf-dead",
+	"scale": 1,
+	"position": [0, 0],
+	"healthicon": "bf",
+	"flip_x": true,
+	"no_antialiasing": false,
+	"camera_position": [0, 0],
+	"healthbar_colors": [49, 176, 209]
+}

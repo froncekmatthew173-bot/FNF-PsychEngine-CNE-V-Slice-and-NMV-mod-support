@@ -1,0 +1,18 @@
+{
+	"name": "gf-inspicable",
+	"animations": [
+		{ "anim": "danceLeft", "name": "danceLeft", "fps": 24, "loop": false, "indices": [], "offsets": [0, -9] },
+		{ "anim": "danceRight", "name": "danceRight", "fps": 24, "loop": false, "indices": [], "offsets": [0, -9] },
+		{ "anim": "cheer", "name": "cheer", "fps": 24, "loop": false, "indices": [], "offsets": [3, 0] },
+		{ "anim": "sad", "name": "sad", "fps": 24, "loop": false, "indices": [], "offsets": [-2, -21] }
+	],
+	"image": "characters/gf",
+	"scale": 0.9,
+	"position": [0, 0],
+	"sing_duration": 4,
+	"healthicon": "gf",
+	"flip_x": false,
+	"no_antialiasing": false,
+	"camera_position": [0, 0],
+	"healthbar_colors": [165, 0, 77]
+}

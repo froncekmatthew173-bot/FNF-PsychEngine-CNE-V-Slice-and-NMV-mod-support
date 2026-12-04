@@ -1,0 +1,22 @@
+{
+	"name": "inspicable",
+	"animations": [
+		{ "anim": "idle", "name": "idle", "fps": 24, "loop": true, "indices": [], "offsets": [0, 0] },
+		{ "anim": "singLEFT", "name": "left", "fps": 24, "loop": false, "indices": [], "offsets": [210, 40] },
+		{ "anim": "singDOWN", "name": "down", "fps": 24, "loop": false, "indices": [], "offsets": [0, -10] },
+		{ "anim": "singUP", "name": "up", "fps": 24, "loop": false, "indices": [], "offsets": [10, 130] },
+		{ "anim": "singRIGHT", "name": "right", "fps": 24, "loop": false, "indices": [], "offsets": [-190, 130] },
+		{ "anim": "smashL", "name": "smashL", "fps": 24, "loop": false, "indices": [], "offsets": [30, 190] },
+		{ "anim": "smashR", "name": "smashR", "fps": 24, "loop": false, "indices": [], "offsets": [95, 70] },
+		{ "anim": "grr", "name": "grr", "fps": 24, "loop": false, "indices": [], "offsets": [30, 60] }
+	],
+	"image": "characters/inspicable",
+	"scale": 2.5,
+	"position": [0, 0],
+	"sing_duration": 4,
+	"healthicon": "disruption-bambi",
+	"flip_x": false,
+	"no_antialiasing": true,
+	"camera_position": [0, 90],
+	"healthbar_colors": [0, 88, 2]
+}
