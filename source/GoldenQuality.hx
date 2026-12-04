@@ -1,9 +1,4 @@
-Dependencies and imports:
-- flixel.FlxG (provided by HaxeFlixel; used for save data and cameras)
-- openfl.Lib (provided by OpenFL; used for the current stage)
-- GoldenPotatoMode (not shown; a separate class with a static apply() method that must be ported or provided)
-- js.Browser (Haxe JS standard library; provides window and document)
-- haxe.NativeStackTrace (Haxe standard library; the original assigns to its lastError field)
+package;
 
 import flixel.FlxG;
 import openfl.Lib;
