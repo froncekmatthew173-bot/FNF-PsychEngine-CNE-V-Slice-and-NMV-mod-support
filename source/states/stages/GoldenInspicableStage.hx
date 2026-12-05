@@ -37,10 +37,10 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		this.add(this.back);
 		this.front = new FlxSprite(-275, 35).loadGraphic(Paths.getPath("images/" + "golden/inspicable/frontLayer" + ".png", "IMAGE"));
 		this.frontShader = new GoldenTubeShader();
-		this.frontShader.speed = [.125];
-		this.frontShader.verticalAmount = [.075];
-		this.frontShader.verticalSpeed = [.15];
-		this.frontShader.verticalOffset = [.2];
+		this.frontShader.speed.value = [.125];
+		this.frontShader.verticalAmount.value = [.075];
+		this.frontShader.verticalSpeed.value = [.15];
+		this.frontShader.verticalOffset.value = [.2];
 		if (!(GoldenQuality.potatoMode || GoldenQuality.savedSuperLow)) {
 			this.front.shader = this.frontShader;
 		}
