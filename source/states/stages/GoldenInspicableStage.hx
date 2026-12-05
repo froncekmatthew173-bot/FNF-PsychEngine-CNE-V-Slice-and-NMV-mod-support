@@ -2,7 +2,6 @@ package states.stages;
 
 import states.stages.objects.*;
 import GoldenWavySprite;
-
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.util.FlxAxes;
@@ -25,9 +24,12 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		// --- Disruptor ---
 		disruptor = new GoldenWavySprite(-600, -200);
 		disruptor.loadGraphic(Paths.getPath("images/golden/inspicable/disruptor.png", "IMAGE"));
-		if (disruptor.waveShader.uSpeed != null) disruptor.waveShader.uSpeed.value = [1.45];
-		if (disruptor.waveShader.uFrequency != null) disruptor.waveShader.uFrequency.value = [1.2];
-		if (disruptor.waveShader.uWaveAmplitude != null) disruptor.waveShader.uWaveAmplitude.value = [.275];
+		if (disruptor.waveShader.uSpeed != null)
+			disruptor.waveShader.uSpeed.value = [1.45];
+		if (disruptor.waveShader.uFrequency != null)
+			disruptor.waveShader.uFrequency.value = [1.2];
+		if (disruptor.waveShader.uWaveAmplitude != null)
+			disruptor.waveShader.uWaveAmplitude.value = [.275];
 		disruptor.alpha = .25;
 		disruptor.scrollFactor.set(.1, .1);
 		disruptor.scale.set(1.153846, 1.153846);
@@ -46,10 +48,18 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		// --- Front Layer ---
 		front = new FlxSprite(-275, 35).loadGraphic(Paths.getPath("images/golden/inspicable/frontLayer.png", "IMAGE"));
 		frontShader = new GoldenTubeShader();
-		frontShader.speed.value = [.125];
-		frontShader.verticalAmount.value = [.075];
-		frontShader.verticalSpeed.value = [.15];
-		frontShader.verticalOffset.value = [.2];
+
+		if (frontShader.speed != null)
+			frontShader.speed.value = [.125];
+
+		if (frontShader.verticalAmount != null)
+			frontShader.verticalAmount.value = [.075];
+
+		if (frontShader.verticalSpeed != null)
+			frontShader.verticalSpeed.value = [.15];
+
+		if (frontShader.verticalOffset != null)
+			frontShader.verticalOffset.value = [.2];
 
 		if (!GoldenQuality.potatoMode && !GoldenQuality.savedSuperLow)
 			front.shader = frontShader;
@@ -108,7 +118,8 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		var yaw = mix(45, 0, t - .75);
 		var roll = t < 1.75 ? 0 : t < 2.75 ? mix(0, -115, t - 1.75) : t < 4.75 ? mix(-115, 75, (t - 2.75) / 2) : mix(75, 180, (t - 4.75) / 1.2);
 
-		if (t >= 4.75) yaw = mix(0, 135, (t - 4.75) / 1.195);
+		if (t >= 4.75)
+			yaw = mix(0, 135, (t - 4.75) / 1.195);
 		if (t >= 5.95) {
 			vertical = mix(0, .32, (t - 5.95) / 1.95);
 			zoom = mix(2.3, 1.2, (t - 5.95) / 1.95);
@@ -131,9 +142,12 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		var seconds = Math.max(0, time) / 1000;
 
 		// Shader time updates
-		if (backShader.iTime != null) backShader.iTime.value[0] = seconds + 1;
-		if (frontShader.iTime != null) frontShader.iTime.value[0] = seconds;
-		if (disruptor.waveShader.iTime != null) disruptor.waveShader.iTime.value[0] = seconds;
+		if (backShader.iTime != null)
+			backShader.iTime.value[0] = seconds + 1;
+		if (frontShader.iTime != null)
+			frontShader.iTime.value[0] = seconds;
+		if (disruptor.waveShader.iTime != null)
+			disruptor.waveShader.iTime.value[0] = seconds;
 
 		// Shade pulsing
 		var beat = Math.max(0, time) * 201 / 60000;
@@ -146,19 +160,26 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		headroom.alpha = (entry >= 0 && exit < 1) ? 1 : 0;
 
 		var pose = headroomPose(Math.max(0, entry));
-		headroomShader.fake_pitch.value[0] = pose[0];
-		headroomShader.pitch.value[0] = pose[1] * Math.PI / 180;
-		headroomShader.roll.value[0] = pose[2] * Math.PI / 180;
-		headroomShader.zoom.value[0] = pose[3];
+		if (headroomShader.fake_pitch != null)
+			headroomShader.fake_pitch.value[0] = pose[0];
 
-		headroomShader.colorR.value[0] = exit >= 0 ? 0.3686 * (1 - clamp(exit)) : 0;
-		headroomShader.colorG.value[0] = exit >= 0 ? 0 : 0.9411;
+		if (headroomShader.pitch != null)
+			headroomShader.pitch.value[0] = pose[1] * Math.PI / 180;
+
+		if (headroomShader.roll != null)
+			headroomShader.roll.value[0] = pose[2] * Math.PI / 180;
+
+		if (headroomShader.zoom != null)
+			headroomShader.zoom.value[0] = pose[3];
+
+		if (headroomShader.colorR != null)
+			headroomShader.colorR.value[0] = exit >= 0 ? 0.3686 * (1 - clamp(exit)) : 0;
+
+		if (headroomShader.colorG != null)
+			headroomShader.colorG.value[0] = exit >= 0 ? 0 : 0.9411;
 
 		// Section flash
-		sectionFlash.alpha = .76 * (
-			entry >= 0 && entry < .5 ? 1 - entry / .5 :
-			exit >= 0 && exit < .5 ? 1 - exit / .5 : 0
-		);
+		sectionFlash.alpha = .76 * (entry >= 0 && entry < .5 ? 1 - entry / .5 : exit >= 0 && exit < .5 ? 1 - exit / .5 : 0);
 
 		// Zoom blackout
 		var flash = seconds - 86.8656;
