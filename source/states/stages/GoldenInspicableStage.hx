@@ -31,7 +31,7 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		this.add(this.disruptor);
 		this.back = new FlxSprite(-275, 35).loadGraphic(Paths.getPath("images/" + "golden/inspicable/backLayer" + ".png", "IMAGE"));
 		this.backShader = new GoldenTubeShader();
-		if (!(GoldenQuality.potatoMode || GoldenQuality.savedSuperLow)) {
+		if (!((GoldenQuality.potatoMode == true) || (GoldenQuality.savedSuperLow == true))) {
 			this.back.shader = this.backShader;
 		}
 		this.add(this.back);
@@ -41,7 +41,7 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		this.frontShader.verticalAmount.value = [.075];
 		this.frontShader.verticalSpeed.value = [.15];
 		this.frontShader.verticalOffset.value = [.2];
-		if (!(GoldenQuality.potatoMode || GoldenQuality.savedSuperLow)) {
+		if (!((GoldenQuality.potatoMode == true) || (GoldenQuality.savedSuperLow == true))) {
 			this.front.shader = this.frontShader;
 		}
 		this.add(this.front);
@@ -60,7 +60,7 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 		this.add(this.shade);
 		this.headroom = new FlxSprite().makeGraphic(1280, 720, -1);
 		this.headroomShader = new GoldenHeadroomShader();
-		if (!(GoldenQuality.potatoMode || GoldenQuality.savedSuperLow)) {
+		if (!((GoldenQuality.potatoMode == true) || (GoldenQuality.savedSuperLow == true))) {
 			this.headroom.shader = this.headroomShader;
 		}
 		this.headroom.alpha = 0;
@@ -119,7 +119,7 @@ class GoldenInspicableStage extends GoldenDepthGroup {
 	}
 
 	public function sync(time:Float):Void {
-		if (GoldenQuality.potatoMode) {
+		if (GoldenQuality.potatoMode == true) {
 			var s = this.shade;
 			s.visible = false;
 			var s = this.headroom;
